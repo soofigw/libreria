@@ -35,6 +35,7 @@ def sesion_checkout(orden):
         api_key=settings.STRIPE_SECRET_KEY,
         idempotency_key=f"orden-{orden.intento}",
         mode="payment",
+        adaptive_pricing={"enabled": False},
         payment_method_types=["card"],
         client_reference_id=str(orden.pk),
         metadata={"intento": str(orden.intento)},
