@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.ejemplo
+__pycache__/
+*.py[cod]
+*.sqlite3
+.venv/
+venv/
+.DS_Store
+evidencias/
+output/
