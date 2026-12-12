@@ -62,3 +62,49 @@ docker compose -p libreria-p11-verificacion exec web python manage.py test
 ```
 
 `.env`, `.env.admin-local` y las evidencias locales se excluyen de Git y del contexto de construcción. `.env.ejemplo` contiene valores de ejemplo.
+
+## Práctica 12 · Libros, reseñas y permisos
+
+### Instalación local
+
+Si ya tienes la Librería configurada, usa su `.env` y su volumen de PostgreSQL actuales. Para una instalación nueva, ejecuta `cp .env.ejemplo .env` y asigna valores locales a `DJANGO_SECRET_KEY` y `POSTGRES_PASSWORD`. Mantén `DJANGO_DEBUG=True` para servir portadas y generar datos ficticios. Puedes cambiar `PUERTO` si el puerto 8000 está ocupado. Los valores de OAuth y del correo se configuran según las secciones anteriores.
+
+```sh
+docker compose up -d --build --wait
+docker compose exec web python manage.py migrate
+docker compose exec web python manage.py crear_grupos
+docker compose exec web python manage.py test
+```
+
+Abre [Libros](http://localhost:8000/libros/). El catálogo y el detalle son públicos. Las cuentas autenticadas pueden publicar una reseña por libro y editar o eliminar su propia reseña. Desde [Usuarios](http://localhost:8000/admin/cuentas/usuariopersonalizado/), una cuenta administradora puede asignar estos grupos:
+
+| Grupo | Permisos en el catálogo |
+| --- | --- |
+| Catálogo | Agregar, editar y eliminar libros |
+| Moderadores | Eliminar reseñas ajenas |
+
+Ejecuta `crear_grupos` después de migrar. Se puede volver a ejecutar. Conserva los miembros de cada grupo y añade los permisos requeridos que falten.
+
+### Catálogo ficticio de demostración
+
+```sh
+mkdir -p evidencias
+(umask 077; docker compose exec -T web python manage.py cargar_demo_libros > evidencias/credenciales-demo-local.txt)
+```
+
+El comando genera seis libros ficticios, cinco portadas originales, seis reseñas y cuatro cuentas con direcciones `p12_demo_autor@example.test`, `p12_demo_lector@example.test`, `p12_demo_catalogo@example.test` y `p12_demo_moderador@example.test`. Las contraseñas aleatorias se muestran al crear cada cuenta. Conserva el archivo local y usa otro nombre de salida si repites el comando. Puedes volver a cargar el catálogo para reconstruir portadas de demostración faltantes.
+
+### Portadas
+
+Los formularios aceptan JPEG, PNG y WebP con su extensión correspondiente, hasta 5 MiB y 4096 píxeles por lado. Los libros sin portada usan una imagen genérica estática. El administrador muestra una miniatura en el listado y en el formulario. Los archivos subidos se guardan en `media/portadas/` dentro del directorio montado en `/app`. Así sobreviven a la recreación de `web`. Git y Docker excluyen `media/`. Con `DJANGO_DEBUG=False`, configura el servidor de archivos para que sirva `/media/` desde `MEDIA_ROOT`.
+
+### Validación con otro proyecto Compose
+
+Desde una copia limpia, crea un `.env` desde `.env.ejemplo` con otro puerto, por ejemplo `8012`, valores locales y OAuth vacío. Usa un nombre Compose distinto para que PostgreSQL tenga su propio volumen.
+
+```sh
+docker compose -p libreria-p12-verificacion up -d --build --wait
+docker compose -p libreria-p12-verificacion exec web python manage.py migrate
+docker compose -p libreria-p12-verificacion exec web python manage.py crear_grupos
+docker compose -p libreria-p12-verificacion exec web python manage.py test
+```
