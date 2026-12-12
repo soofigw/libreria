@@ -10,6 +10,17 @@
     <h1>{{ libro.titulo }}</h1>
     <p class="lead">{{ libro.autor }}</p>
     {{ libro.descripcion|linebreaks }}
+    <p class="fw-semibold">${{ libro.precio }} MXN</p>
+    {% if ya_comprado %}
+      <p class="alert alert-success">Ya lo compraste</p>
+    {% elif user.is_authenticated %}
+      <form method="post" action="{% url 'libros:comprar' libro.pk %}" class="mb-3">
+        {% csrf_token %}
+        <button class="btn btn-primary">Comprar con Stripe (prueba)</button>
+      </form>
+    {% else %}
+      <p><a href="{% url 'account_login' %}?next={{ libro.get_absolute_url|urlencode }}">Inicia sesión para comprar</a></p>
+    {% endif %}
     <div class="d-flex flex-wrap gap-2">
       {% if perms.libros.change_libro %}<a class="btn btn-primary" href="{% url 'libros:editar' libro.pk %}">Editar libro</a>{% endif %}
       {% if perms.libros.delete_libro %}<a class="btn btn-outline-danger" href="{% url 'libros:eliminar' libro.pk %}">Eliminar libro</a>{% endif %}

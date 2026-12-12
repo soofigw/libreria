@@ -1,0 +1,5 @@
+Librería · Compra confirmada
+
+Tu compra #{{ orden.pk }} de {{ orden.titulo_libro }} está pagada.
+Importe: ${{ orden.importe }} {{ orden.moneda|upper }}.
+Gracias por tu compra.

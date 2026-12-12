@@ -10,6 +10,29 @@ services:
       db:
         condition: service_healthy
 
+  stripe:
+    image: stripe/stripe-cli:latest
+    profiles: ["stripe"]
+    environment:
+      STRIPE_API_KEY: ${STRIPE_SECRET_KEY:-}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        case "$${STRIPE_API_KEY}" in
+          sk_test_*|rk_test_*) ;;
+          *) echo "Configura una clave de prueba de Stripe."; exit 1 ;;
+        esac
+        set -o pipefail
+        stripe listen --events checkout.session.completed,checkout.session.expired --forward-to http://web:8000/libros/stripe/webhook/ 2>&1 |
+        while IFS= read -r linea; do
+          case "$$linea" in
+            *whsec_*|*sk_test_*|*rk_test_*|*sk_live_*|*rk_live_*) ;;
+            *) printf '%s\n' "$$linea" ;;
+          esac
+        done
+    depends_on:
+      - web
+
   db:
     image: postgres:18
     environment:

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titulo %}Orden #{{ orden.pk }} · Librería{% endblock %}
+{% block contenido %}
+{% if orden.estado == "pagada" %}
+  <h1>Compra confirmada</h1>
+  <p>El pago de «{{ orden.titulo_libro }}» se confirmó correctamente.</p>
+{% elif orden.estado == "expirada" %}
+  <h1>La sesión de pago expiró</h1>
+  <p>Puedes iniciar otra sesión desde el detalle del libro.</p>
+{% elif cancelada %}
+  <h1>Volviste del pago</h1>
+  <p>La orden sigue pendiente. Puedes volver a la sesión desde el detalle del libro.</p>
+{% else %}
+  <h1>Esperando confirmación del pago</h1>
+  <p>Consulta el estado en Mis compras o recarga esta página en unos segundos.</p>
+{% endif %}
+<p>Orden #{{ orden.pk }} · {{ orden.get_estado_display }}</p>
+<a class="btn btn-primary" href="{% url 'libros:mis_compras' %}">Mis compras</a>
+{% if orden.libro %}<a class="btn btn-outline-primary" href="{{ orden.libro.get_absolute_url }}">Ver libro</a>{% endif %}
+{% endblock %}

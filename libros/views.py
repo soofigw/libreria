@@ -4,7 +4,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 
-from .models import Libro, Resena
+from .models import Libro, Orden, Resena
 
 
 class ListaLibros(ListView):
@@ -25,13 +25,24 @@ class DetalleLibro(DetailView):
         context["puede_publicar"] = self.request.user.is_authenticated and not any(
             resena.autor_id == self.request.user.pk for resena in resenas
         )
+        context["ya_comprado"] = self.request.user.is_authenticated and Orden.objects.filter(
+            libro=self.object, usuario=self.request.user, estado=Orden.Estado.PAGADA,
+        ).exists()
         return context
 
 
 class FormularioLibro(LoginRequiredMixin, PermissionRequiredMixin):
     model = Libro
-    fields = ("titulo", "autor", "descripcion", "portada")
+    fields = ("titulo", "autor", "descripcion", "precio", "portada")
     template_name = "libros/formulario.html"
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        if "data" in kwargs and "precio" not in kwargs["data"]:
+            datos = kwargs["data"].copy()
+            datos["precio"] = self.object.precio if self.object else Libro._meta.get_field("precio").get_default()
+            kwargs["data"] = datos
+        return kwargs
 
 
 class CrearLibro(FormularioLibro, CreateView):

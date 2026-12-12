@@ -1,0 +1,8 @@
+{% extends "account/email/cuerpo.html" %}
+{% block titulo %}Compra confirmada · Librería{% endblock %}
+{% block encabezado %}Compra confirmada{% endblock %}
+{% block mensaje %}
+<p>Tu compra #{{ orden.pk }} de <strong>{{ orden.titulo_libro }}</strong> está pagada.</p>
+<p>Importe: <strong>${{ orden.importe }} {{ orden.moneda|upper }}</strong>.</p>
+<p>Gracias por tu compra.</p>
+{% endblock %}

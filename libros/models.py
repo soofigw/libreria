@@ -1,7 +1,12 @@
+import uuid
+from decimal import Decimal
+
 from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.templatetags.static import static
 from django.urls import reverse
+from django.utils import timezone
 
 from .validators import validar_portada
 
@@ -10,6 +15,11 @@ class Libro(models.Model):
     titulo = models.CharField("título", max_length=200)
     autor = models.CharField(max_length=150)
     descripcion = models.TextField("descripción")
+    precio = models.DecimalField(
+        max_digits=7, decimal_places=2, default=Decimal("149.00"),
+        validators=[MinValueValidator(Decimal("10.00"))],
+        help_text="Precio en MXN, con un mínimo de $10.00.",
+    )
     portada = models.ImageField(upload_to="portadas/", blank=True, validators=[validar_portada])
 
     class Meta:
@@ -44,3 +54,37 @@ class Resena(models.Model):
 
     def __str__(self):
         return f"{self.libro} · {self.autor}"
+
+
+class Orden(models.Model):
+    class Estado(models.TextChoices):
+        PENDIENTE = "pendiente", "Pendiente"
+        PAGADA = "pagada", "Pagada"
+        EXPIRADA = "expirada", "Expirada"
+
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    libro = models.ForeignKey(Libro, on_delete=models.SET_NULL, null=True)
+    titulo_libro = models.CharField(max_length=200)
+    importe = models.DecimalField(max_digits=7, decimal_places=2)
+    moneda = models.CharField(max_length=3, default="mxn")
+    estado = models.CharField(max_length=10, choices=Estado, default=Estado.PENDIENTE)
+    creada = models.DateTimeField(auto_now_add=True)
+    pagada = models.DateTimeField(null=True, blank=True)
+    intento = models.UUIDField(default=uuid.uuid4, editable=False)
+    inicio_intento = models.DateTimeField(default=timezone.now, editable=False)
+    stripe_sesion_id = models.CharField(max_length=255, null=True, blank=True, unique=True)
+    stripe_pago_id = models.CharField(max_length=255, null=True, blank=True, unique=True)
+
+    class Meta:
+        ordering = ["-creada", "-pk"]
+        verbose_name_plural = "órdenes"
+        constraints = [
+            models.UniqueConstraint(fields=["usuario", "libro"], name="libros_orden_unica"),
+        ]
+
+    def __str__(self):
+        return f"Orden {self.pk} · {self.titulo_libro}"
+
+    @property
+    def importe_centavos(self):
+        return int(self.importe * 100)

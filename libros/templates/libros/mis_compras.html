@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titulo %}Mis compras · Librería{% endblock %}
+{% block contenido %}
+<h1 class="mb-4">Mis compras</h1>
+<div class="list-group">
+  {% for orden in ordenes %}
+    <article class="list-group-item">
+      <h2 class="h5">
+        {% if orden.libro %}<a href="{{ orden.libro.get_absolute_url }}">{{ orden.titulo_libro }}</a>
+        {% else %}{{ orden.titulo_libro }}{% endif %}
+      </h2>
+      <p class="mb-0">Orden #{{ orden.pk }} · {{ orden.creada|date:"j M Y" }} · ${{ orden.importe }} {{ orden.moneda|upper }} · <strong>{{ orden.get_estado_display }}</strong></p>
+    </article>
+  {% empty %}
+    <p>Aún no tienes órdenes. <a href="{% url 'libros:lista' %}">Explora el catálogo</a>.</p>
+  {% endfor %}
+</div>
+{% endblock %}
