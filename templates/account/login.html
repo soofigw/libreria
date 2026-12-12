@@ -1,0 +1,11 @@
+{% extends "account/formulario.html" %}
+{% block titulo %}Iniciar sesión | Librería{% endblock %}
+{% block encabezado %}Iniciar sesión{% endblock %}
+{% block accion %}Entrar{% endblock %}
+{% block enlace %}
+  <div class="d-flex flex-wrap gap-3 mt-3">
+    <a href="{% url 'account_reset_password' %}">Olvidé mi contraseña</a>
+    <a href="{% url 'account_signup' %}">Crear cuenta</a>
+  </div>
+  {% include "socialaccount/proveedores.html" with proceso="login" %}
+{% endblock %}

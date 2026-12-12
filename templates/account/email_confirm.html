@@ -1,0 +1,15 @@
+{% extends "account/formulario.html" %}
+{% block titulo %}Confirmar correo electrónico | Librería{% endblock %}
+{% block encabezado %}Confirmar correo electrónico{% endblock %}
+{% block formulario %}
+  {% if confirmation %}
+  <p>Confirma la dirección de correo de tu cuenta de Librería.</p>
+  <form method="post" action="{% url 'account_confirm_email' confirmation.key %}">
+    {% csrf_token %}
+    <button class="btn btn-primary" type="submit">Confirmar correo</button>
+  </form>
+  {% else %}
+  <p>El enlace dejó de ser válido. Inicia sesión para solicitar otro.</p>
+  <a href="{% url 'account_login' %}">Ir a inicio de sesión</a>
+  {% endif %}
+{% endblock %}

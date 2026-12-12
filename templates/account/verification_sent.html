@@ -1,0 +1,7 @@
+{% extends "account/formulario.html" %}
+{% block titulo %}Verifica tu correo | Librería{% endblock %}
+{% block encabezado %}Verifica tu correo{% endblock %}
+{% block formulario %}
+  <p>Revisa tu bandeja de entrada y abre el enlace de confirmación para activar el acceso a la Librería.</p>
+  <a href="{% url 'account_login' %}">Ir a inicio de sesión</a>
+{% endblock %}

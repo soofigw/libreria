@@ -3,12 +3,14 @@
 {% block contenido %}
 <section class="cuenta">
   <h1>{% block encabezado %}{% endblock %}</h1>
+  {% block formulario %}
   <form method="post">
     {% csrf_token %}
-    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    {{ redirect_field }}
     {{ form|crispy }}
     <button type="submit" class="btn btn-primary">{% block accion %}{% endblock %}</button>
   </form>
+  {% endblock %}
   {% block enlace %}{% endblock %}
 </section>
 {% endblock %}

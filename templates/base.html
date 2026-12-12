@@ -13,6 +13,11 @@
 <body>
 {% include "navegacion.html" %}
 <main id="contenido" class="container py-5 flex-grow-1">
+  {% if messages %}
+  <div class="mx-auto mb-4" style="max-width: 39rem">
+    {% for message in messages %}<div class="alert alert-info" role="status">{{ message }}</div>{% endfor %}
+  </div>
+  {% endif %}
   {% block contenido %}{% endblock %}
 </main>
 <footer class="pie py-4">

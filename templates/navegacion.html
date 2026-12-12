@@ -13,17 +13,14 @@
           {{ user.get_username }}
         </button>
         <ul class="dropdown-menu dropdown-menu-end">
-          <li>
-            <form method="post" action="{% url 'logout' %}">
-              {% csrf_token %}
-              <button class="dropdown-item" type="submit">Cerrar sesión</button>
-            </form>
-          </li>
+          <li><a class="dropdown-item" href="{% url 'account_change_password' %}">Cambiar contraseña</a></li>
+          <li><a class="dropdown-item" href="{% url 'socialaccount_connections' %}">Cuentas conectadas</a></li>
+          <li><a class="dropdown-item" href="{% url 'account_logout' %}">Cerrar sesión</a></li>
         </ul>
       </li>
       {% else %}
-      <li class="nav-item"><a class="nav-link" href="{% url 'login' %}">Iniciar sesión</a></li>
-      <li class="nav-item"><a class="nav-link" href="{% url 'registro' %}">Registrarse</a></li>
+      <li class="nav-item"><a class="nav-link" href="{% url 'account_login' %}">Iniciar sesión</a></li>
+      <li class="nav-item"><a class="nav-link" href="{% url 'account_signup' %}">Registrarse</a></li>
       {% endif %}
     </ul>
   </div>

@@ -1,0 +1,12 @@
+{% extends "account/formulario.html" %}
+{% block titulo %}Cerrar sesión | Librería{% endblock %}
+{% block encabezado %}Cerrar sesión{% endblock %}
+{% block formulario %}
+  <p>¿Quieres cerrar tu sesión en la Librería?</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ redirect_field }}
+    <button class="btn btn-primary" type="submit">Sí, cerrar sesión</button>
+    <a class="btn btn-outline-secondary" href="{% url 'inicio' %}">Cancelar</a>
+  </form>
+{% endblock %}

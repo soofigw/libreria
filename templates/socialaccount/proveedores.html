@@ -1,0 +1,19 @@
+{% load socialaccount %}
+{% get_providers as proveedores %}
+<hr class="my-4">
+<p>También puedes usar una cuenta social.</p>
+<div class="d-flex flex-wrap gap-2">
+  {% for proveedor in proveedores %}
+    <form method="post" action="{% provider_login_url proveedor process=proceso %}">
+      {% csrf_token %}
+      <button class="btn btn-outline-dark d-inline-flex align-items-center gap-2" type="submit">
+        {% include "socialaccount/icono.html" with id=proveedor.id %}
+        {{ proveedor.name }}
+      </button>
+    </form>
+  {% empty %}
+    <button class="btn btn-outline-dark d-inline-flex align-items-center gap-2" disabled>{% include "socialaccount/icono.html" with id="google" %} Google</button>
+    <button class="btn btn-outline-dark d-inline-flex align-items-center gap-2" disabled>{% include "socialaccount/icono.html" with id="github" %} GitHub</button>
+  {% endfor %}
+</div>
+{% if not proveedores %}<p class="text-body-secondary small mt-2 mb-0">El acceso social requiere configurar las aplicaciones OAuth.</p>{% endif %}

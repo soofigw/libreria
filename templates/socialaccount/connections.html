@@ -1,0 +1,23 @@
+{% extends "account/formulario.html" %}
+{% block titulo %}Cuentas conectadas | Librería{% endblock %}
+{% block encabezado %}Cuentas conectadas{% endblock %}
+{% block formulario %}
+  {% if form.accounts %}
+  <p>Selecciona una cuenta para desconectarla de la Librería.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {{ form.account.errors }}
+    {% for cuenta in form.accounts %}
+    <div class="form-check mb-2">
+      <input class="form-check-input" type="radio" name="account" value="{{ cuenta.pk }}" id="cuenta-{{ cuenta.pk }}" required>
+      <label class="form-check-label" for="cuenta-{{ cuenta.pk }}">{{ cuenta.get_provider_account }}</label>
+    </div>
+    {% endfor %}
+    <button class="btn btn-outline-danger mt-2" type="submit">Desconectar cuenta</button>
+  </form>
+  {% else %}
+  <p>Todavía no tienes cuentas sociales conectadas.</p>
+  {% endif %}
+  {% include "socialaccount/proveedores.html" with proceso="connect" %}
+{% endblock %}

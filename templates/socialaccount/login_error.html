@@ -1,0 +1,7 @@
+{% extends "account/formulario.html" %}
+{% block titulo %}No se pudo iniciar sesión | Librería{% endblock %}
+{% block encabezado %}No se pudo iniciar sesión{% endblock %}
+{% block formulario %}
+  <p>Vuelve a intentarlo desde la página de ingreso.</p>
+  <a href="{% url 'account_login' %}">Ir a inicio de sesión</a>
+{% endblock %}
