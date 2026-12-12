@@ -9,9 +9,19 @@ from .models import UsuarioPersonalizado
 class UsuarioPersonalizadoAdmin(UserAdmin):
     add_form = UsuarioCreacionForm
     form = UsuarioCambioForm
-    fieldsets = UserAdmin.fieldsets
+    list_display = (*UserAdmin.list_display, "fecha_nacimiento")
+    fieldsets = (
+        *UserAdmin.fieldsets,
+        ("Datos adicionales", {"fields": ("fecha_nacimiento",)}),
+    )
     add_fieldsets = (
-        (None, {"classes": ("wide",), "fields": ("username", "email", "password1", "password2")}),
+        (
+            None,
+            {
+                "classes": ("wide",),
+                "fields": ("username", "email", "fecha_nacimiento", "password1", "password2"),
+            },
+        ),
     )
 
 

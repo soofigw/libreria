@@ -6,7 +6,7 @@ from .models import UsuarioPersonalizado
 class UsuarioCreacionForm(UserCreationForm):
     class Meta(UserCreationForm.Meta):
         model = UsuarioPersonalizado
-        fields = ("username", "email")
+        fields = ("username", "email", "fecha_nacimiento")
 
 
 class UsuarioCambioForm(UserChangeForm):
