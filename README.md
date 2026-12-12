@@ -1,6 +1,6 @@
-# Librería con PostgreSQL
+# Librería · Proyecto de la Unidad 3
 
-Práctica 10 de Frameworks de Software II. Proyecto base en Django 5.2 LTS con PostgreSQL 18 y un usuario personalizado.
+Proyecto de Frameworks de Software II que continúa la Práctica 10. Usa Python 3.13, Django 5.2 LTS, PostgreSQL 18, psycopg 3.3, Bootstrap 5.3 por CDN y crispy forms.
 
 ## Requisitos
 
@@ -20,11 +20,12 @@ Sustituye los valores de ejemplo de `DJANGO_SECRET_KEY` y `POSTGRES_PASSWORD` en
 ```sh
 docker compose up -d --build --wait
 docker compose exec web python manage.py migrate
-docker compose exec web python manage.py createsuperuser
 docker compose ps
 ```
 
-Abre [el administrador local](http://127.0.0.1:8000/admin/) e inicia sesión. En **Cuentas → Usuarios** puedes crear y editar usuarios. El formulario admite una fecha de nacimiento opcional.
+Abre [Librería](http://127.0.0.1:8000/) para visitar Inicio y Acerca de, registrarte e iniciar sesión. El registro acepta fecha de nacimiento opcional. El menú de cuenta permite cerrar sesión mediante POST.
+
+Para administrar usuarios, crea primero una cuenta de administración con `docker compose exec web python manage.py createsuperuser`. Abre [el administrador local](http://127.0.0.1:8000/admin/) e inicia sesión. En **Cuentas → Usuarios** puedes crear y editar usuarios. El formulario admite una fecha de nacimiento opcional.
 
 ## Servicios y migraciones
 
@@ -52,4 +53,32 @@ En `psql` ejecuta `\dt` para listar tablas, `\d cuentas_usuariopersonalizado` pa
 docker compose exec web python manage.py test
 ```
 
-Las pruebas usan una base temporal en PostgreSQL. Cubren el modelo, el hash de contraseñas, los formularios y las operaciones de creación y edición desde el administrador.
+Las pruebas usan una base temporal en PostgreSQL. Cubren el usuario personalizado, los formularios, el administrador, las rutas públicas, las plantillas, el pie de página y la sesión.
+
+## Comprobaciones
+
+```sh
+docker compose exec web python manage.py check
+docker compose exec web python manage.py makemigrations --check --dry-run
+docker compose exec web python manage.py test -v 2
+docker compose exec web python manage.py findstatic paginas/css/acerca_de.css -v 2
+docker compose exec web python manage.py collectstatic --noinput
+```
+
+Los estáticos globales viven en `static/`. La hoja de Acerca de está en `paginas/static/paginas/css/`. Los archivos recopilados en `staticfiles/` se excluyen de Git. El entorno local sirve los estáticos de origen con `DJANGO_DEBUG=True`.
+
+## Verificación desde un clon independiente
+
+Desde el proyecto original ejecuta `docker compose down` para liberar el puerto y conservar los datos. Clona el repositorio en otra carpeta y prepara su propio `.env` a partir de la plantilla con valores de desarrollo nuevos.
+
+```sh
+git clone https://github.com/soofigw/libreria.git libreria-prueba-final
+cd libreria-prueba-final
+cp .env.ejemplo .env
+# Edita .env para configurar la clave de Django y la contraseña de PostgreSQL.
+docker compose up -d --build
+docker compose exec web python manage.py migrate
+docker compose exec web python manage.py test
+```
+
+Abre Inicio y Acerca de para comprobar la aplicación. Comprueba con `docker compose volumes` que el volumen del clon pertenece al proyecto `libreria-prueba-final`. Desde ese clon ejecuta `docker compose down -v` para borrar su base de prueba. Regresa al proyecto original y ejecuta `docker compose up -d`.
