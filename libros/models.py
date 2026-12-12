@@ -1,0 +1,46 @@
+from django.conf import settings
+from django.db import models
+from django.templatetags.static import static
+from django.urls import reverse
+
+from .validators import validar_portada
+
+
+class Libro(models.Model):
+    titulo = models.CharField("título", max_length=200)
+    autor = models.CharField(max_length=150)
+    descripcion = models.TextField("descripción")
+    portada = models.ImageField(upload_to="portadas/", blank=True, validators=[validar_portada])
+
+    class Meta:
+        ordering = ["titulo", "pk"]
+
+    def __str__(self):
+        return self.titulo
+
+    def get_absolute_url(self):
+        return reverse("libros:detalle", args=[self.pk])
+
+    @property
+    def portada_url(self):
+        if self.portada:
+            return self.portada.url
+        return static("libros/portada-generica.svg")
+
+
+class Resena(models.Model):
+    libro = models.ForeignKey(Libro, on_delete=models.CASCADE, related_name="resenas")
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="resenas")
+    texto = models.TextField("reseña", max_length=3000)
+    creada = models.DateTimeField("fecha de publicación", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "reseña"
+        verbose_name_plural = "reseñas"
+        ordering = ["creada", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["libro", "autor"], name="libros_resena_unica_por_autor"),
+        ]
+
+    def __str__(self):
+        return f"{self.libro} · {self.autor}"

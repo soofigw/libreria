@@ -4,3 +4,4 @@ django-crispy-forms>=2.4,<3
 crispy-bootstrap5>=2025.6,<2027
 django-allauth[socialaccount]==65.23.1
 environs==14.6.0
+Pillow>=12,<13
