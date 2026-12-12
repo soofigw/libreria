@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Librería{% endblock %}</title>
+  {% block estilos %}{% endblock %}
+</head>
+<body>
+{% include "navegacion.html" %}
+<main id="contenido" class="container py-5 flex-grow-1">
+  {% block contenido %}{% endblock %}
+</main>
+<footer class="pie py-4">
+  <div class="container">© <time id="anio-pie">{% now "Y" %}</time> Librería</div>
+</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

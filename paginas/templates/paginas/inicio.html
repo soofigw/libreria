@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titulo %}Inicio | Librería{% endblock %}
+{% block contenido %}
+<section class="portada">
+  <div>
+    <h1>Bienvenida a la Librería</h1>
+    <p>Un espacio digital para quienes disfrutan descubrir y compartir lecturas.</p>
+    <a class="btn btn-primary" href="{% url 'acerca_de' %}">Conoce la Librería</a>
+  </div>
+</section>
+{% endblock %}
