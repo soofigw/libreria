@@ -11,3 +11,5 @@ evidencias/
 output/
 
 .git
+
+staticfiles/

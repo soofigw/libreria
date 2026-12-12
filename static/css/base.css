@@ -1,0 +1,55 @@
+:root {
+  --bosque: #17382f;
+  --crema: #fbf8ef;
+  --oro: #e8d4a7;
+  --bs-body-bg: var(--crema);
+  --bs-body-color: #273b33;
+  --bs-link-color-rgb: 28, 85, 67;
+}
+
+body { min-height: 100vh; display: flex; flex-direction: column; }
+h1, .navbar-brand { font-family: Georgia, serif; }
+h1 { color: var(--bosque); font-size: clamp(2rem, 5vw, 3.5rem); letter-spacing: -.04em; }
+.navbar { background: var(--bosque); border-bottom: 3px solid var(--oro); padding-block: .8rem; }
+.navbar-brand { display: inline-flex; align-items: center; gap: .65rem; font-size: 1.65rem; }
+.navbar .navbar-brand, .navbar .nav-link { color: var(--crema); }
+.navbar .nav-link { border-bottom: 2px solid transparent; }
+.navbar .nav-link:hover, .navbar .nav-link.active { color: var(--oro); border-color: var(--oro); }
+.btn-primary {
+  --bs-btn-color: white;
+  --bs-btn-bg: var(--bosque);
+  --bs-btn-border-color: var(--bosque);
+  --bs-btn-hover-bg: #285547;
+  --bs-btn-hover-border-color: #285547;
+  --bs-btn-active-bg: #285547;
+  --bs-btn-active-border-color: #285547;
+}
+.portada {
+  border: 1px solid #ddd0b6;
+  border-radius: 1.5rem;
+  padding: clamp(1.5rem, 7vw, 5.5rem);
+  background: radial-gradient(ellipse at top right, #eee0be, #fcf8ed 70%);
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  align-items: center;
+  gap: 2rem;
+}
+.portada p, .acerca p { max-width: 44ch; font-size: 1.15rem; line-height: 1.7; }
+.portada img { width: min(100%, 220px); justify-self: end; transform: rotate(8deg); }
+.cuenta {
+  max-width: 39rem;
+  margin-inline: auto;
+  padding: clamp(1.25rem, 5vw, 2.5rem);
+  background: #fffefa;
+  border: 1px solid #ddd0b6;
+  border-radius: 1rem;
+}
+.cuenta h1 { margin-bottom: 1.5rem; }
+.pie { background: #eee6d5; border-top: 1px solid #ded1b6; color: var(--bosque); }
+@media (max-width: 767px) {
+  .navbar .container { flex-wrap: wrap; gap: .4rem 1rem; }
+  .navbar-nav { flex-direction: row; flex-wrap: wrap; gap: .75rem; align-items: center; }
+  .navbar-nav .dropdown-menu { position: absolute; }
+  .portada { grid-template-columns: 1fr; }
+  .portada img { width: 5rem; justify-self: start; }
+}
