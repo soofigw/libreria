@@ -5,6 +5,19 @@
   <h1 class="mb-0">Libros</h1>
   {% if perms.libros.add_libro %}<a class="btn btn-primary" href="{% url 'libros:agregar' %}">Agregar libro</a>{% endif %}
 </div>
+<form method="get" action="{% url 'libros:lista' %}" class="row g-3 align-items-end mb-4">
+  {% for campo in busqueda %}
+    <div class="col-12 {% if campo.name == 'q' %}col-md-5{% else %}col-md-3{% endif %}">
+      <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+      {{ campo }}
+      {% for error in campo.errors %}<p class="text-danger small mt-1 mb-0">{{ error }}</p>{% endfor %}
+    </div>
+  {% endfor %}
+  <div class="col-auto"><button class="btn btn-primary">Buscar</button></div>
+  {% if request.GET.q or request.GET.precio_max %}
+    <div class="col-auto"><a class="btn btn-outline-primary" href="{% url 'libros:lista' %}">Limpiar</a></div>
+  {% endif %}
+</form>
 <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-6 g-3">
   {% for libro in libros %}
   <div class="col">
@@ -13,9 +26,23 @@
       <div class="card-body">
         <h2 class="h5"><a class="stretched-link" href="{{ libro.get_absolute_url }}">{{ libro.titulo }}</a></h2>
         <p class="mb-0 text-body-secondary">{{ libro.autor }}</p>
+        <p class="mb-0 fw-semibold">${{ libro.precio }} MXN</p>
       </div>
     </article>
   </div>
-  {% empty %}<p class="col-auto">Todavía no hay libros en el catálogo.</p>{% endfor %}
+  {% empty %}<p class="col-auto">{% if busqueda.errors %}Corrige los filtros para ver resultados.
+  {% elif request.GET.q or request.GET.precio_max %}No se encontraron libros con esos filtros.
+  {% else %}Todavía no hay libros en el catálogo.{% endif %}</p>{% endfor %}
 </div>
+{% if is_paginated %}
+<nav class="mt-4 d-flex align-items-center gap-3" aria-label="Páginas del catálogo">
+  {% if page_obj.has_previous %}
+    <a class="btn btn-outline-primary" href="{% querystring page=page_obj.previous_page_number %}">Anterior</a>
+  {% endif %}
+  <span aria-current="page">Página {{ page_obj.number }} de {{ paginator.num_pages }}</span>
+  {% if page_obj.has_next %}
+    <a class="btn btn-outline-primary" href="{% querystring page=page_obj.next_page_number %}">Siguiente</a>
+  {% endif %}
+</nav>
+{% endif %}
 {% endblock %}

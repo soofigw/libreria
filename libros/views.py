@@ -1,15 +1,36 @@
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin, UserPassesTestMixin
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 
+from .forms import BusquedaLibros
 from .models import Libro, Orden, Resena
 
 
 class ListaLibros(ListView):
     model = Libro
     context_object_name = "libros"
+    paginate_by = 12
+
+    def get_queryset(self):
+        self.busqueda = BusquedaLibros(self.request.GET)
+        libros = super().get_queryset()
+        if not self.busqueda.is_valid():
+            return libros.none()
+        consulta = self.busqueda.cleaned_data["q"]
+        precio_max = self.busqueda.cleaned_data["precio_max"]
+        if consulta:
+            libros = libros.filter(
+                Q(titulo__unaccent__icontains=consulta) | Q(autor__unaccent__icontains=consulta)
+            )
+        if precio_max is not None:
+            libros = libros.filter(precio__lte=precio_max)
+        return libros
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(busqueda=self.busqueda, **kwargs)
 
 
 class DetalleLibro(DetailView):
