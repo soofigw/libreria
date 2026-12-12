@@ -1,84 +1,64 @@
-# Librería · Proyecto de la Unidad 3
+# Librería · Práctica 11
 
-Proyecto de Frameworks de Software II que continúa la Práctica 10. Usa Python 3.13, Django 5.2 LTS, PostgreSQL 18, psycopg 3.3, Bootstrap 5.3 por CDN y crispy forms.
+Proyecto de Frameworks de Software II. Usa Python 3.13, Django 5.2 LTS, PostgreSQL 18, django-allauth, environs, Bootstrap 5.3 y crispy forms. Los tags `practica-10` y `unidad-3-final` identifican versiones previas.
 
-## Requisitos
-
-- Docker Desktop en ejecución, Docker Engine 29 o posterior y Docker Compose v5.
-- Puerto 8000 disponible. Cambia `WEB_PORT` en `.env` si ya está ocupado.
-
-## Primer arranque
+## Arranque local
 
 ```sh
 git clone https://github.com/soofigw/libreria.git
 cd libreria
 cp .env.ejemplo .env
+chmod 600 .env
 ```
 
-Sustituye los valores de ejemplo de `DJANGO_SECRET_KEY` y `POSTGRES_PASSWORD` en `.env` antes de iniciar el proyecto. Conserva la contraseña de PostgreSQL mientras reutilices el volumen inicializado. El archivo `.env` se excluye de Git.
+Con Docker Desktop abierto, edita el archivo privado `.env`. Cambia `DJANGO_SECRET_KEY` y `POSTGRES_PASSWORD` por valores locales nuevos al inicializar una base. Para una base existente conserva sus credenciales. `DJANGO_DEBUG` y `DJANGO_ALLOWED_HOSTS` controlan el entorno local. `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST` y `POSTGRES_PORT` configuran la conexión a PostgreSQL. La base permanece en la red privada de Compose.
 
 ```sh
 docker compose up -d --build --wait
 docker compose exec web python manage.py migrate
-docker compose ps
+docker compose exec web python manage.py createsuperuser
 ```
 
-Abre [Librería](http://127.0.0.1:8000/) para visitar Inicio y Acerca de, registrarte e iniciar sesión. El registro acepta fecha de nacimiento opcional. El menú de cuenta permite cerrar sesión mediante POST.
+Abre [Librería](http://localhost:8000/) o el [administrador](http://localhost:8000/admin/). Usa `localhost` para todo el flujo, incluidos los enlaces de correo y OAuth. `PUERTO` controla el puerto publicado en la Mac. Después de cambiarlo recrea `web` con `docker compose up -d web` y actualiza ambas URLs de callback. El puerto interno de Django sigue siendo 8000.
 
-Para administrar usuarios, crea primero una cuenta de administración con `docker compose exec web python manage.py createsuperuser`. Abre [el administrador local](http://127.0.0.1:8000/admin/) e inicia sesión. En **Cuentas → Usuarios** puedes crear y editar usuarios. El formulario admite una fecha de nacimiento opcional.
+El registro público pide correo y contraseña, con fecha de nacimiento opcional. El administrador conserva el formulario del usuario personalizado y el acceso administrativo por nombre de usuario. Las cuentas públicas existentes deben verificar su dirección la primera vez que entren. El backend de consola de desarrollo escribe los enlaces en los logs del servicio. Trata esos enlaces como credenciales temporales.
 
-## Servicios y migraciones
+## Google y GitHub
 
-El servicio `web` ejecuta Django en `0.0.0.0:8000` dentro del contenedor. Compose publica ese puerto en la interfaz local de la Mac y monta el código en `/app`. El servicio `db` usa `postgres:18` y permanece en la red de Compose. Su comprobación de salud usa `pg_isready` por TCP. El volumen `postgres_data` se monta en `/var/lib/postgresql` y conserva los registros al recrear los contenedores.
+| Proveedor | Callback exacto con `PUERTO=8000` | Variables en `.env` |
+| --- | --- | --- |
+| Google | `http://localhost:8000/cuentas/google/login/callback/` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| GitHub | `http://localhost:8000/cuentas/github/login/callback/` | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
 
-`cuentas.0001_initial` crea `UsuarioPersonalizado`, configurado como `AUTH_USER_MODEL` desde el inicio. `cuentas.0002_usuario_fecha_nacimiento` añade el campo opcional. Después de cambios futuros al modelo, genera las migraciones, revísalas y aplícalas.
+1. En [Google Auth Platform](https://console.cloud.google.com/auth/overview), crea o selecciona un proyecto. Configura **Branding** y **Audience**. Si la aplicación externa está en modo de pruebas, añade la cuenta que entrará como usuaria de prueba. En **Clients**, crea un cliente de tipo **Web application** y registra el callback de Google como URI de redirección autorizada. Guarda los dos valores directamente en `.env`. [Guía de Google](https://developers.google.com/identity/protocols/oauth2/web-server).
+2. En [GitHub Developer Settings](https://github.com/settings/developers), abre **OAuth Apps → New OAuth App**. Escribe **Librería** como nombre y `http://localhost:8000/` como Homepage URL. Registra el callback de GitHub en Authorization callback URL. Genera un client secret y guarda ambos valores directamente en `.env`. [Guía de GitHub](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app).
+3. Ejecuta `docker compose up -d --force-recreate web`. Abre [el ingreso](http://localhost:8000/cuentas/login/) y autoriza cada proveedor. Para asociar un proveedor a un usuario existente, primero entra con el correo verificado de ese usuario y abre **Cuentas conectadas**. Si pruebas altas independientes, usa cuentas de proveedor con correos diferentes.
+4. Verifica la sesión y el registro correspondiente en [Social accounts](http://localhost:8000/admin/socialaccount/socialaccount/). Anota los nombres de campos de **Extra data** observados y oculta valores personales en las evidencias. La configuración solicita identificación y correo y desactiva el almacenamiento de tokens. Las aplicaciones se configuran en `.env`. Evita crear registros **Social applications** en el administrador para los mismos proveedores.
 
-```sh
-docker compose exec web python manage.py makemigrations
-docker compose exec web python manage.py migrate
-docker compose exec web python manage.py showmigrations cuentas
-```
+## Envío real con OCI Email Delivery
 
-## Consolas y pruebas
+1. En la consola de OCI, selecciona la región donde usarás **Email Delivery**. Abre **SMTP Connection** en esa región y copia el hostname mostrado. El endpoint depende de la región del servicio de correo.
+2. Configura un dominio de envío dedicado, por ejemplo un subdominio de la práctica, y revisa sus registros DNS actuales antes de editar. Publica el registro DKIM y el mecanismo SPF indicados por OCI para ese dominio y región. Conserva los mecanismos de los remitentes existentes si comparten el mismo nombre DNS y reúne los mecanismos en un único registro SPF por nombre. Verifica DKIM y crea un **Approved Sender** en la misma región. [Configuración de Email Delivery](https://docs.oracle.com/en-us/iaas/Content/Email/Reference/gettingstarted.htm).
+3. En el usuario de OCI autorizado para el envío, genera credenciales SMTP y guarda ambos valores directamente en `.env`. Configura `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, `EMAIL_HOST` con el endpoint de la consola, `EMAIL_PORT=587`, `EMAIL_USE_TLS=True`, `EMAIL_USE_SSL=False` y `DEFAULT_FROM_EMAIL` con la dirección exacta del remitente aprobado. `EMAIL_HOST_USER` y `EMAIL_HOST_PASSWORD` corresponden a las credenciales SMTP. [Conexión SMTP de OCI](https://docs.oracle.com/en-us/iaas/Content/Email/Tasks/configuresmtpconnection.htm).
+4. Recrea `web`. Desde [Librería](http://localhost:8000/) registra un correo personal que puedas consultar en la Mac. Abre el correo allí, verifica los resultados SPF y DKIM en los encabezados originales, confirma la cuenta e inicia sesión. Luego solicita la recuperación, verifica **Revisa tu correo**, abre el correo de restablecimiento y entra con la contraseña nueva. Guarda evidencias con enlaces activos, códigos y datos personales ocultos.
 
-```sh
-docker compose exec web sh
-docker compose exec web python manage.py shell
-docker compose exec db sh -c 'exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-```
-
-En `psql` ejecuta `\dt` para listar tablas, `\d cuentas_usuariopersonalizado` para ver las columnas y `\q` para salir.
-
-```sh
-docker compose exec web python manage.py test
-```
-
-Las pruebas usan una base temporal en PostgreSQL. Cubren el usuario personalizado, los formularios, el administrador, las rutas públicas, las plantillas, el pie de página y la sesión.
-
-## Comprobaciones
+## Pruebas y clon independiente
 
 ```sh
 docker compose exec web python manage.py check
 docker compose exec web python manage.py makemigrations --check --dry-run
+docker compose exec web python manage.py test
 docker compose exec web python manage.py test -v 2
-docker compose exec web python manage.py findstatic paginas/css/acerca_de.css -v 2
-docker compose exec web python manage.py collectstatic --noinput
 ```
 
-Los estáticos globales viven en `static/`. La hoja de Acerca de está en `paginas/static/paginas/css/`. Los archivos recopilados en `staticfiles/` se excluyen de Git. El entorno local sirve los estáticos de origen con `DJANGO_DEBUG=True`.
+La suite usa PostgreSQL y un buzón en memoria. Verifica registro, confirmación, acceso, cierre, cambio y recuperación de contraseña. El ingreso real con proveedores y la entrega a un buzón personal requieren credenciales externas y comprobación manual.
 
-## Verificación desde un clon independiente
-
-Desde el proyecto original ejecuta `docker compose down` para liberar el puerto y conservar los datos. Clona el repositorio en otra carpeta y prepara su propio `.env` a partir de la plantilla con valores de desarrollo nuevos.
+Desde otro clon, prepara un `.env` nuevo con `PUERTO=8001`, secretos locales nuevos, los campos OAuth vacíos y el backend de consola. Usa un nombre Compose distinto y ejecuta las migraciones y la suite.
 
 ```sh
-git clone https://github.com/soofigw/libreria.git libreria-prueba-final
-cd libreria-prueba-final
-cp .env.ejemplo .env
-# Edita .env para configurar la clave de Django y la contraseña de PostgreSQL.
-docker compose up -d --build
-docker compose exec web python manage.py migrate
-docker compose exec web python manage.py test
+docker compose -p libreria-p11-verificacion up -d --build --wait
+docker compose -p libreria-p11-verificacion exec web python manage.py migrate
+docker compose -p libreria-p11-verificacion exec web python manage.py test
 ```
 
-Abre Inicio y Acerca de para comprobar la aplicación. Comprueba con `docker compose volumes` que el volumen del clon pertenece al proyecto `libreria-prueba-final`. Desde ese clon ejecuta `docker compose down -v` para borrar su base de prueba. Regresa al proyecto original y ejecuta `docker compose up -d`.
+`.env`, `.env.admin-local` y las evidencias locales se excluyen de Git y del contexto de construcción. `.env.ejemplo` contiene valores de ejemplo.
