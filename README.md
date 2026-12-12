@@ -108,3 +108,130 @@ docker compose -p libreria-p12-verificacion exec web python manage.py migrate
 docker compose -p libreria-p12-verificacion exec web python manage.py crear_grupos
 docker compose -p libreria-p12-verificacion exec web python manage.py test
 ```
+
+## Práctica 13 · Órdenes, pagos y búsquedas
+
+### Inicio sin credenciales externas
+
+Para un clon nuevo, copia `.env.ejemplo` a `.env` y asigna valores locales a
+`DJANGO_SECRET_KEY` y `POSTGRES_PASSWORD`. Deja vacías las variables de Stripe
+y OAuth y utiliza el backend de correo de consola. Si ya tienes una instalación,
+conserva tu `.env` y volumen actuales. La migración asigna $149.00 MXN a los
+libros existentes. Puedes editar ese precio desde el catálogo o el administrador.
+
+```sh
+docker compose up -d --build --wait
+docker compose exec web python manage.py migrate
+docker compose exec web python manage.py crear_grupos
+docker compose exec web python manage.py cargar_demo_busqueda
+docker compose exec web python manage.py test
+```
+
+El comando de búsqueda agrega 16 títulos ficticios y se puede repetir. Para probar
+en otro clon con PostgreSQL independiente, fija `PUERTO=8013` en el nuevo
+`.env` y agrega `-p libreria-p13-verificacion` después de `docker compose`
+en todos los comandos anteriores. El perfil `stripe` es opcional. Las pruebas
+verifican la firma con eventos de prueba firmados localmente, sustituyen las llamadas
+a Stripe y usan el buzón en memoria.
+
+### Habilitar Stripe en modo de prueba
+
+1. Entra al entorno de pruebas de Stripe y copia la clave secreta de prueba a
+   `STRIPE_SECRET_KEY` en tu `.env` con un editor local. Se acepta una clave
+   `sk_test_` o una `rk_test_` con permisos adecuados para Checkout y la CLI.
+2. En el mismo archivo, añade `web` a la lista de `DJANGO_ALLOWED_HOSTS`,
+   conserva los hosts actuales y fija `LIBRERIA_URL=http://localhost:8000`
+   (ajústala al host y puerto que usarás en el navegador).
+3. Ejecuta el bloque siguiente desde la raíz. Guarda el secreto del listener
+   directamente en `.env` sin mostrarlo en la terminal. Si el comando falla,
+   revisa la clave en el editor antes de volver a intentar.
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+import re
+import subprocess
+
+ruta = Path(".env")
+resultado = subprocess.run(
+    ["docker", "compose", "run", "--rm", "--no-deps", "-T", "--entrypoint",
+     "/bin/sh", "stripe", "-ec",
+     'case "$STRIPE_API_KEY" in sk_test_*|rk_test_*) stripe listen --print-secret ;; *) exit 1 ;; esac'],
+    capture_output=True, text=True,
+)
+secreto = resultado.stdout.strip()
+if resultado.returncode or not re.fullmatch(r"whsec_[A-Za-z0-9_]+", secreto):
+    raise SystemExit("Stripe CLI no devolvió un secreto válido. Revisa el acceso de prueba.")
+contenido = ruta.read_text()
+linea = "STRIPE_WEBHOOK_SECRET=" + secreto
+if re.search(r"^STRIPE_WEBHOOK_SECRET=.*$", contenido, re.MULTILINE):
+    contenido = re.sub(r"^STRIPE_WEBHOOK_SECRET=.*$", linea, contenido, flags=re.MULTILINE)
+else:
+    contenido = contenido.rstrip("\n") + "\n" + linea + "\n"
+ruta.chmod(0o600)
+ruta.write_text(contenido)
+print("Secreto del listener guardado en .env.")
+PY
+
+docker compose --profile stripe up -d --build --wait
+docker compose logs stripe
+```
+
+Para constatar la entrega real del correo, utiliza una cuenta de la Librería con
+un buzón que controles y conserva el SMTP de OCI configurado como se describe en
+la sección de correo. Revisa `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`,
+`EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL` y
+`DEFAULT_FROM_EMAIL` en el editor. Este último debe ser un remitente aprobado
+en OCI. Las claves de Stripe y el secreto del listener son independientes.
+El listener reenvía al webhook dentro de la red de Compose. Los logs filtran
+las líneas que contienen claves de Stripe o el secreto de firma.
+
+### Rutas y evidencias
+
+| Evidencia | Dónde obtenerla |
+| --- | --- |
+| Checkout con un libro | Inicia sesión en [la Librería](http://localhost:8000/cuentas/login/), abre [el catálogo de demostración](http://localhost:8000/libros/?q=cronicas+de+mexico), entra al detalle y pulsa **Comprar con Stripe (prueba)**. Captura el título, el importe y el indicador de prueba. |
+| Éxito y dos órdenes pagadas | Compra dos libros distintos con `4242 4242 4242 4242`, una fecha futura y un CVC ficticio. Tras cada pago, conserva la pantalla de retorno `/libros/compras/<orden>/exito/`. Si aún indica **Pendiente**, recarga tras la llegada del webhook. Captura las dos filas **Pagada** en [Mis compras](http://localhost:8000/libros/mis-compras/). |
+| Libro ya comprado | Abre nuevamente uno de los dos detalles `/libros/<libro>/` y captura **Ya lo compraste**. |
+| Evento y respuesta | Ejecuta `docker compose logs --no-color stripe | rg 'checkout\.session\.completed|\[200\]'` y captura el evento y el HTTP 200 del mismo identificador. |
+| Confirmación OCI | Abre en tu buzón el correo **Librería · Compra confirmada #…**. Captura el título, número de orden e importe. |
+| Tarjeta rechazada y estado | En un tercer libro, usa `4000 0000 0000 0002` en Checkout con una fecha futura y un CVC ficticio. Captura el error de Stripe y la orden **Pendiente** en [Mis compras](http://localhost:8000/libros/mis-compras/). |
+| Consulta sin acentos | Abre [la búsqueda de cronicas de mexico](http://localhost:8000/libros/?q=cronicas+de+mexico) y captura el título «Crónicas de México». |
+| Segunda página | Usa [consulta y máximo de 169 MXN](http://localhost:8000/libros/?q=cronicas+de+mexico&precio_max=169) y pulsa **Siguiente**. Captura la barra del navegador con `q`, `precio_max` y `page=2`. |
+| Filtro de precio | Abre [la búsqueda con máximo de 100 MXN](http://localhost:8000/libros/?q=cronicas+de+mexico&precio_max=100) y captura los resultados y el valor del filtro. |
+| Pruebas e historial | Ejecuta `docker compose exec web python manage.py test` y `git log --oneline`. |
+
+[Órdenes en el administrador](http://localhost:8000/admin/libros/orden/) muestra
+el estado y las referencias de Stripe a cuentas con permisos. El webhook
+`POST /libros/stripe/webhook/` recibe los eventos de Stripe CLI. Si sales de Checkout
+por el enlace de regreso, la ruta `/libros/compras/<orden>/cancelacion/`
+muestra el estado actual de la orden. Guarda tus capturas en `evidencias/`.
+Recorta cualquier dato personal y la URL completa de la sesión alojada de Stripe
+antes de añadir las imágenes al PDF. La URL de entrega es
+[soofigw/libreria](https://github.com/soofigw/libreria).
+
+### Respuestas de los retos
+
+- **Evento repetido.** Se bloquea la fila de la orden durante la confirmación.
+  La primera entrega válida guarda el pago y programa un correo para después
+  del commit. Las siguientes entregas encuentran la orden pagada y devuelven
+  HTTP 200 sin repetir la transición ni programar otro correo. Si SMTP falla,
+  la orden conserva su estado pagado y queda un aviso con el número de orden
+  en los logs de `web`. El correo no se reintenta automáticamente.
+- **Tarjeta rechazada.** Checkout muestra el rechazo y permite reintentar.
+  La orden sigue pendiente mientras la sesión está activa y pasa a expirada
+  si termina sin pago. Un intento expirado puede abrir una nueva sesión.
+- **Paginación.** Los enlaces reutilizan los parámetros GET de la búsqueda y
+  cambian `page`. Por ejemplo,
+  `/libros/?q=cronicas+de+mexico&precio_max=169&page=2`.
+  El orden por título y clave primaria se mantiene entre páginas.
+- **Precio.** El servidor lee el precio de `Libro`, lo guarda en la orden
+  en MXN y lo convierte a centavos para crear Checkout. El webhook compara
+  importe, moneda, sesión, referencia de orden e intento.
+- **Firma.** Stripe firma el cuerpo original junto con una marca temporal.
+  La verificación comprueba el origen y la integridad del evento. Una firma
+  inválida recibe HTTP 400, y la página de retorno solo consulta la orden.
+
+Referencias oficiales: [Pruebas de Stripe](https://docs.stripe.com/testing),
+[confirmación de Checkout](https://docs.stripe.com/checkout/fulfillment) y
+[búsqueda PostgreSQL de Django](https://docs.djangoproject.com/en/5.2/ref/contrib/postgres/lookups/).
