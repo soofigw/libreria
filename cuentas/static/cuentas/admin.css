@@ -1,0 +1,10 @@
+html[data-theme="light"], html[data-theme="auto"], html[data-theme="dark"] {
+    --header-bg: #142f53;
+    --header-color: #fff;
+    --header-branding-color: #fff;
+    --breadcrumbs-bg: #244971;
+    --primary: #244971;
+    --secondary: #142f53;
+    --button-hover-bg: #32659b;
+    --default-button-hover-bg: #32659b;
+}
