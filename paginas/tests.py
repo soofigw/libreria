@@ -1,5 +1,6 @@
 from django.test import SimpleTestCase
 from django.urls import resolve, reverse
+from django.utils import timezone
 
 from .views import AcercaDeView, InicioView
 
@@ -38,3 +39,14 @@ class PruebasPaginas(SimpleTestCase):
         ruta = resolve("/acerca-de/")
         self.assertEqual(ruta.url_name, "acerca_de")
         self.assertIs(ruta.func.view_class, AcercaDeView)
+
+    def test_pie_de_pagina_compartido(self):
+        anio = timezone.localdate().year
+        for nombre in ("inicio", "acerca_de"):
+            with self.subTest(pagina=nombre):
+                self.assertContains(
+                    self.client.get(reverse(nombre)),
+                    f'<footer class="pie py-4"><div class="container">'
+                    f'© <time id="anio-pie">{anio}</time> Librería</div></footer>',
+                    html=True,
+                )
