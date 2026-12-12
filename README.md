@@ -193,13 +193,17 @@ las líneas que contienen claves de Stripe o el secreto de firma.
 | Checkout con un libro | Inicia sesión en [la Librería](http://localhost:8000/cuentas/login/), abre [el catálogo de demostración](http://localhost:8000/libros/?q=cronicas+de+mexico), entra al detalle y pulsa **Comprar con Stripe (prueba)**. Captura el título, el importe y el indicador de prueba. |
 | Éxito y dos órdenes pagadas | Compra dos libros distintos con `4242 4242 4242 4242`, una fecha futura y un CVC ficticio. Tras cada pago, conserva la pantalla de retorno `/libros/compras/<orden>/exito/`. Si aún indica **Pendiente**, recarga tras la llegada del webhook. Captura las dos filas **Pagada** en [Mis compras](http://localhost:8000/libros/mis-compras/). |
 | Libro ya comprado | Abre nuevamente uno de los dos detalles `/libros/<libro>/` y captura **Ya lo compraste**. |
-| Evento y respuesta | Ejecuta `docker compose logs --no-color stripe | rg 'checkout\.session\.completed|\[200\]'` y captura el evento y el HTTP 200 del mismo identificador. |
+| Evento y respuesta | Ejecuta el comando de logs que aparece debajo de la tabla. Captura el evento y el HTTP 200 del mismo identificador. |
 | Confirmación OCI | Abre en tu buzón el correo **Librería · Compra confirmada #…**. Captura el título, número de orden e importe. |
 | Tarjeta rechazada y estado | En un tercer libro, usa `4000 0000 0000 0002` en Checkout con una fecha futura y un CVC ficticio. Captura el error de Stripe y la orden **Pendiente** en [Mis compras](http://localhost:8000/libros/mis-compras/). |
 | Consulta sin acentos | Abre [la búsqueda de cronicas de mexico](http://localhost:8000/libros/?q=cronicas+de+mexico) y captura el título «Crónicas de México». |
 | Segunda página | Usa [consulta y máximo de 169 MXN](http://localhost:8000/libros/?q=cronicas+de+mexico&precio_max=169) y pulsa **Siguiente**. Captura la barra del navegador con `q`, `precio_max` y `page=2`. |
 | Filtro de precio | Abre [la búsqueda con máximo de 100 MXN](http://localhost:8000/libros/?q=cronicas+de+mexico&precio_max=100) y captura los resultados y el valor del filtro. |
 | Pruebas e historial | Ejecuta `docker compose exec web python manage.py test` y `git log --oneline`. |
+
+```sh
+docker compose logs --no-color stripe | rg 'checkout\.session\.completed|\[200\]'
+```
 
 [Órdenes en el administrador](http://localhost:8000/admin/libros/orden/) muestra
 el estado y las referencias de Stripe a cuentas con permisos. El webhook
