@@ -1,0 +1,7 @@
+Librería
+
+Confirma esta dirección para usarla en tu cuenta de Librería.
+
+Confirmar correo: {{ activate_url }}
+
+Si tú no hiciste esta solicitud, puedes ignorar el mensaje.

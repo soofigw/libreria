@@ -2,5 +2,5 @@ Django~=5.2.0
 psycopg[binary]~=3.3.0
 django-crispy-forms>=2.4,<3
 crispy-bootstrap5>=2025.6,<2027
-django-allauth[socialaccount]>=65.15,<66
-environs>=14,<15
+django-allauth[socialaccount]==65.23.1
+environs==14.6.0
