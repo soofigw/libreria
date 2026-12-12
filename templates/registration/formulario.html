@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% load crispy_forms_tags %}
 {% block contenido %}
 <section class="cuenta">
   <h1>{% block encabezado %}{% endblock %}</h1>
   <form method="post">
     {% csrf_token %}
     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-    {% block campos %}{{ form.as_p }}{% endblock %}
+    {{ form|crispy }}
     <button type="submit" class="btn btn-primary">{% block accion %}{% endblock %}</button>
   </form>
   {% block enlace %}{% endblock %}
