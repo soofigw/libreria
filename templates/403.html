@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block titulo %}Acceso denegado · Librería{% endblock %}
+{% block contenido %}
+<section class="mx-auto" style="max-width: 38rem">
+  <p class="text-body-secondary">Error 403</p>
+  <h1>Acceso denegado</h1>
+  <p>Tu cuenta no tiene permiso para realizar esta acción.</p>
+  <a class="btn btn-primary" href="{% url 'libros:lista' %}">Volver al catálogo</a>
+</section>
+{% endblock %}

@@ -1,0 +1,117 @@
+from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin, UserPassesTestMixin
+from django.db import IntegrityError, transaction
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse_lazy
+from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
+
+from .models import Libro, Resena
+
+
+class ListaLibros(ListView):
+    model = Libro
+    context_object_name = "libros"
+
+
+class DetalleLibro(DetailView):
+    model = Libro
+
+    def get_queryset(self):
+        return Libro.objects.prefetch_related("resenas__autor")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        resenas = list(self.object.resenas.all())
+        context["resenas"] = resenas
+        context["puede_publicar"] = self.request.user.is_authenticated and not any(
+            resena.autor_id == self.request.user.pk for resena in resenas
+        )
+        return context
+
+
+class FormularioLibro(LoginRequiredMixin, PermissionRequiredMixin):
+    model = Libro
+    fields = ("titulo", "autor", "descripcion", "portada")
+    template_name = "libros/formulario.html"
+
+
+class CrearLibro(FormularioLibro, CreateView):
+    permission_required = "libros.add_libro"
+    extra_context = {"encabezado": "Agregar libro"}
+
+
+class EditarLibro(FormularioLibro, UpdateView):
+    permission_required = "libros.change_libro"
+    extra_context = {"encabezado": "Editar libro"}
+
+
+class EliminarLibro(LoginRequiredMixin, PermissionRequiredMixin, DeleteView):
+    model = Libro
+    permission_required = "libros.delete_libro"
+    template_name = "libros/confirmar_eliminacion.html"
+    success_url = reverse_lazy("libros:lista")
+    http_method_names = ["get", "head", "post", "options"]
+    extra_context = {"encabezado": "Eliminar libro"}
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(cancelar_url=self.object.get_absolute_url(), **kwargs)
+
+
+class CrearResena(LoginRequiredMixin, CreateView):
+    model = Resena
+    fields = ("texto",)
+    template_name = "libros/formulario.html"
+    extra_context = {"encabezado": "Publicar reseña"}
+
+    def get_libro(self):
+        return get_object_or_404(Libro, pk=self.kwargs["libro_pk"])
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(libro=self.get_libro(), **kwargs)
+
+    def form_valid(self, form):
+        libro = self.get_libro()
+        form.instance.libro = libro
+        form.instance.autor = self.request.user
+        try:
+            with transaction.atomic():
+                form.save()
+        except IntegrityError:
+            if not libro.resenas.filter(autor=self.request.user).exists():
+                raise
+            form.add_error(None, "Ya publicaste una reseña para este libro.")
+            return self.form_invalid(form)
+        return redirect(libro)
+
+
+class ResenaPropia(LoginRequiredMixin, UserPassesTestMixin):
+    model = Resena
+
+    def get_queryset(self):
+        return Resena.objects.select_related("libro")
+
+    def test_func(self):
+        return self.get_object().autor_id == self.request.user.pk
+
+    def get_success_url(self):
+        return self.object.libro.get_absolute_url()
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(libro=self.object.libro, **kwargs)
+
+
+class EditarResena(ResenaPropia, UpdateView):
+    fields = ("texto",)
+    template_name = "libros/formulario.html"
+    extra_context = {"encabezado": "Editar reseña"}
+
+
+class EliminarResena(ResenaPropia, DeleteView):
+    template_name = "libros/confirmar_eliminacion.html"
+    http_method_names = ["get", "head", "post", "options"]
+    extra_context = {"encabezado": "Eliminar reseña"}
+
+    def test_func(self):
+        return self.request.user.has_perm("libros.delete_resena") or super().test_func()
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(cancelar_url=self.get_success_url(), **kwargs)

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titulo %}Libros · Librería{% endblock %}
+{% block contenido %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <h1 class="mb-0">Libros</h1>
+  {% if perms.libros.add_libro %}<a class="btn btn-primary" href="{% url 'libros:agregar' %}">Agregar libro</a>{% endif %}
+</div>
+<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-6 g-3">
+  {% for libro in libros %}
+  <div class="col">
+    <article class="card h-100">
+      <img class="card-img-top object-fit-cover" style="aspect-ratio: 3 / 4" src="{{ libro.portada_url }}" alt="{% if libro.portada %}Portada de {{ libro.titulo }}{% else %}Portada genérica{% endif %}">
+      <div class="card-body">
+        <h2 class="h5"><a class="stretched-link" href="{{ libro.get_absolute_url }}">{{ libro.titulo }}</a></h2>
+        <p class="mb-0 text-body-secondary">{{ libro.autor }}</p>
+      </div>
+    </article>
+  </div>
+  {% empty %}<p class="col-auto">Todavía no hay libros en el catálogo.</p>{% endfor %}
+</div>
+{% endblock %}

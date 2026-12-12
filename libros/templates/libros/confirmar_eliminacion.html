@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titulo %}{{ encabezado }} · Librería{% endblock %}
+{% block contenido %}
+<section class="mx-auto" style="max-width: 39rem">
+  <h1>{{ encabezado }}</h1>
+  {% if libro %}
+    <p>¿Quieres eliminar la reseña de {{ object.autor.get_username }} sobre «{{ libro.titulo }}»?</p>
+    {{ object.texto|linebreaks }}
+  {% else %}
+    <p>¿Quieres eliminar «{{ object.titulo }}» y todas sus reseñas?</p>
+  {% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <button class="btn btn-danger" type="submit">Confirmar eliminación</button>
+    <a class="btn btn-link" href="{{ cancelar_url }}">Cancelar</a>
+  </form>
+</section>
+{% endblock %}
