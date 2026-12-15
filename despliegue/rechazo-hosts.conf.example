@@ -1,0 +1,16 @@
+# Optional shared-host fallback. Enable only after checking all listen
+# directives and obtaining the Librería certificate. Keep named sites intact.
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name "";
+    return 444;
+}
+
+server {
+    listen 443 ssl default_server;
+    server_name "";
+    ssl_certificate /etc/letsencrypt/live/libreria.22130870.fs2.jcarlos19.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/libreria.22130870.fs2.jcarlos19.com/privkey.pem;
+    return 444;
+}
