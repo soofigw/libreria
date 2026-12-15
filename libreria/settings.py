@@ -222,3 +222,22 @@ if not ADMIN_PATH or not ADMIN_PATH.replace("-", "").isalnum():
     raise ImproperlyConfigured("Ruta administrativa inválida.")
 ADMINS = [("Soporte", address) for address in env.list("ERROR_EMAILS", default=[])]
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
+
+if env.bool("DJANGO_PRODUCTION", default=False):
+    if DEBUG or ADMIN_PATH == "admin" or not REDIS_URL:
+        raise ImproperlyConfigured("Revisa DEBUG, la ruta administrativa y Redis.")
+    ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS")
+    if "*" in ALLOWED_HOSTS or not ALLOWED_HOSTS or LIBRERIA_URL != f"https://{ALLOWED_HOSTS[0]}":
+        raise ImproperlyConfigured("Configura el dominio HTTPS de Librería.")
+    CSRF_TRUSTED_ORIGINS = [LIBRERIA_URL]
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 3600
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    ACCOUNT_DEFAULT_HTTP_PROTOCOL = "https"
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    }

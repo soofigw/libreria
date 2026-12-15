@@ -3,6 +3,7 @@ from tempfile import TemporaryDirectory
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
@@ -29,6 +30,10 @@ class LibrosTests(TestCase):
         cls.moderador.groups.add(Group.objects.get(name="Moderadores"))
         cls.libro = Libro.objects.create(titulo="Libro de prueba", autor="A. Prueba", descripcion="Resumen")
         cls.resena = Resena.objects.create(libro=cls.libro, autor=cls.autor, texto="Mi reseña")
+
+    def setUp(self):
+        # Django rolls back database changes between tests, but not cached pages.
+        cache.clear()
 
     def url(self, nombre, pk=None):
         return reverse(f"libros:{nombre}", args=[pk] if pk is not None else [])

@@ -2,6 +2,7 @@ from hashlib import sha256
 from uuid import uuid4
 
 from django.core.cache import cache
+from django.core.paginator import Page
 from django.db import transaction
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
@@ -30,6 +31,5 @@ def pagina_catalogo(vista, queryset, limite, paginar):
     total, numero, filas = datos
     paginador = vista.get_paginator(queryset, limite)
     paginador.count = total
-    from django.core.paginator import Page
     pagina = Page(filas, numero, paginador)
     return paginador, pagina, filas, pagina.has_other_pages()
