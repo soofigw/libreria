@@ -1,6 +1,9 @@
 name: libreria-prod
 services:
   web:
+    mem_limit: 144m
+    memswap_limit: 144m
+    cpus: 0.75
     image: ${LIBRERIA_IMAGE:-libreria:final}
     user: "10001:10001"
     restart: unless-stopped
@@ -20,7 +23,28 @@ services:
       redis:
         condition: service_healthy
   db:
+    mem_limit: 80m
+    memswap_limit: 80m
+    cpus: 0.50
     image: postgres:18
+    command:
+      - postgres
+      - -c
+      - shared_buffers=12MB
+      - -c
+      - effective_cache_size=48MB
+      - -c
+      - work_mem=1MB
+      - -c
+      - maintenance_work_mem=8MB
+      - -c
+      - autovacuum_max_workers=1
+      - -c
+      - max_connections=12
+      - -c
+      - max_parallel_workers_per_gather=0
+      - -c
+      - jit=off
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?}
@@ -34,8 +58,11 @@ services:
       timeout: 3s
       retries: 30
   redis:
+    mem_limit: 32m
+    memswap_limit: 32m
+    cpus: 0.15
     image: redis:8
-    command: ["redis-server", "--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    command: ["redis-server", "--maxmemory", "10mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
