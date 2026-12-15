@@ -216,3 +216,9 @@ if REDIS_URL and "test" not in sys.argv:
         "LOCATION": REDIS_URL,
         "KEY_PREFIX": "libreria",
     }}
+
+ADMIN_PATH = env.str("DJANGO_ADMIN_PATH", default="admin").strip("/")
+if not ADMIN_PATH or not ADMIN_PATH.replace("-", "").isalnum():
+    raise ImproperlyConfigured("Ruta administrativa inválida.")
+ADMINS = [("Soporte", address) for address in env.list("ERROR_EMAILS", default=[])]
+SERVER_EMAIL = DEFAULT_FROM_EMAIL

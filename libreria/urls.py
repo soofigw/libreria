@@ -7,7 +7,7 @@ urlpatterns = [
     path("", include("paginas.urls")),
     path("libros/", include("libros.urls")),
     path("cuentas/", include("allauth.urls")),
-    path("admin/", admin.site.urls),
+    path(f"{settings.ADMIN_PATH}/", admin.site.urls),
 ]
 
 if settings.DEBUG:

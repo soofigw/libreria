@@ -68,6 +68,12 @@ class PagosTests(TestCase):
             HTTP_STRIPE_SIGNATURE=f"t={fecha},v1={firma}",
         )
 
+    def test_evento_incompleto(self):
+        with patch("libros.pagos.stripe.Webhook.construct_event", return_value={
+            "type": "checkout.session.completed", "livemode": False,
+        }):
+            self.assertEqual(self.client.post(self.webhook).status_code, 400)
+
     def test_compra_requiere_autenticacion(self):
         self.client.logout()
         respuesta = self.client.post(self.compra)

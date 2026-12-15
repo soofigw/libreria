@@ -158,7 +158,9 @@ def webhook_stripe(request):
     }:
         return HttpResponse()
 
-    sesion = evento["data"]["object"]
+    sesion = (evento.get("data") or {}).get("object")
+    if not sesion:
+        return HttpResponse(status=400)
     sesion_id = sesion.get("id")
     if not sesion_id or sesion.get("object") != "checkout.session":
         return HttpResponse(status=400)
