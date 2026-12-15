@@ -55,4 +55,4 @@ class CatalogoTests(TestCase):
         url = reverse("admin:libros_libro_delete", args=[self.libro.pk])
         with self.captureOnCommitCallbacks(execute=True):
             self.assertEqual(self.client.post(url, {"post": "yes"}).status_code, 302)
-        self.assertNotContains(self.client.get("/libros/"), "Azul")
+        self.assertContains(self.client.get("/libros/"), "Todavía no hay libros")
