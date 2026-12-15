@@ -1,4 +1,6 @@
-# Librería · Práctica 11
+# Librería en producción
+
+Para la entrega final consulta [Rendimiento y validación](#rendimiento-y-validación), [Despliegue en Rocky Linux](#despliegue-en-rocky-linux) y [Evidencias](#evidencias). Los apartados previos conservan las instrucciones de desarrollo.
 
 Proyecto de Frameworks de Software II. Usa Python 3.13, Django 5.2 LTS, PostgreSQL 18, django-allauth, environs, Bootstrap 5.3 y crispy forms. Los tags `practica-10` y `unidad-3-final` identifican versiones previas.
 
@@ -239,3 +241,196 @@ antes de añadir las imágenes al PDF. La URL de entrega es
 Referencias oficiales: [Pruebas de Stripe](https://docs.stripe.com/testing),
 [confirmación de Checkout](https://docs.stripe.com/checkout/fulfillment) y
 [búsqueda PostgreSQL de Django](https://docs.djangoproject.com/en/5.2/ref/contrib/postgres/lookups/).
+
+## Rendimiento y validación
+
+El entorno de desarrollo se inicia con el procedimiento de arriba. Si ya existe una instalación, conserva su .env y ejecuta `docker compose up -d --build --wait web` y `docker compose exec web python manage.py migrate`. El primer comando incorpora Redis, Pillow 13 y las dependencias nuevas. La migración 0004 conserva las reseñas sin inventar calificaciones. Deja DJANGO_TOOLBAR=False normalmente. El administrador local sigue en /admin/ por defecto.
+
+### Reproducción desde cero
+
+Usa un directorio y proyecto nuevos. Antes de publicar los commits, clona la carpeta local desde su directorio padre. Después de publicarlos puedes sustituir ./libreria por la URL del repositorio. Elige un puerto libre y credenciales locales nuevas en .env.
+
+```sh
+git clone --no-local ./libreria libreria-final-limpia
+cd libreria-final-limpia
+cp .env.ejemplo .env
+# Ajusta PUERTO y LIBRERIA_URL al mismo puerto. Usa 8154 solo si está libre.
+dc() { docker compose -p libreria-final14 "$@"; }
+dc up -d --build --wait
+dc exec web python manage.py migrate
+dc exec web python manage.py crear_grupos
+dc exec web python manage.py cargar_catalogo
+dc exec web python manage.py makemigrations --check --dry-run
+dc exec web python manage.py test
+dc ps
+git status -sb
+```
+
+Validación local del código 84d4156 con volúmenes nuevos, puerto 8154, cinco portadas, cero migraciones pendientes de generar y 75 pruebas aprobadas. No se copiaron credenciales de integraciones. Cambia también el nombre de proyecto al repetir. El clon comprueba el procedimiento aquí descrito. Falta contrastarlo con cualquier anexo docente independiente.
+
+### Medición de SQL
+
+En dos clones aislados usa ae95ed5 para la línea base y el código final para la segunda medición. Activa DJANGO_DEBUG=True y DJANGO_TOOLBAR=True solo en la Mac, con el puerto en loopback. Usa proyectos y puertos distintos. Arranca y migra sin cargar el catálogo. En cada base vacía ejecuta lo siguiente una vez.
+
+```sh
+dc exec -T web python manage.py shell <<'PY'
+from django.contrib.auth import get_user_model
+from libros.models import Libro, Resena
+libros = [Libro.objects.create(titulo=f"Relatos {i:02}", autor="Editorial del Norte",
+          descripcion="Historias breves de Monterrey.") for i in range(1, 17)]
+for i in range(5):
+    autor = get_user_model().objects.create(username=f"lector{i}")
+    Resena.objects.create(libro=libros[0], autor=autor, texto="Una lectura interesante.")
+PY
+```
+
+Abre sin sesión /libros/1/ y /libros/. Captura la barra SQL en la primera visita y al recargar. La comparación local usó la misma base sintética antes y después de migrar, sin puntuaciones en las capturas finales.
+
+| Vista | Antes | Después en frío | Al repetir |
+|---|---:|---:|---:|
+| Detalle | 3 | 2 | 2 |
+| Lista | 2 | 2 | 0 |
+
+El detalle precarga reseñas con Prefetch y une autores con select_related. La lista calcula Avg mediante annotate, conserva el orden por título e id y muestra la media y estrellas redondeadas de 1 a 5. Los índices cubren precio y orden. No se ha medido ganancia individual de cada índice. Los tiempos de una captura aislada no permiten inferir latencia en producción.
+
+Redis guarda durante 300 segundos las filas y el total por filtros y página. La plantilla y permisos se evalúan por petición. Guardar o eliminar un libro o reseña invalida la versión de inmediato y al confirmar la transacción, incluidos formularios administrativos y cascadas. Evita update, bulk_create, bulk_update y SQL directo sin invalidar porque omiten señales de guardado. Tras una importación externa ejecuta tras confirmar los cambios `dc exec web python manage.py shell -c 'from libros.catalogo import invalidar_catalogo; invalidar_catalogo()'`. Las pruebas unitarias usan caché en memoria aislada con assertNumQueries. El ensayo adicional contra Redis real dio 2 y 0 consultas y volvió a 2 tras cada escritura.
+
+### Seguridad y revisión pendiente con compañero
+
+El primer pip-audit detectó 42 avisos en Pillow 12.3.0. Tras subir a 13, la auditoría del entorno instalado no encontró avisos conocidos. Repite después de reconstruir, sin instalar el auditor en la aplicación permanente.
+
+```sh
+mkdir -p evidencias
+dc run --rm --no-deps -T web sh -ec 'pip freeze > /tmp/instalado; pip install -q pip-audit; pip-audit --no-deps --disable-pip -r /tmp/instalado' > evidencias/auditoria.txt 2>&1
+```
+
+Usa dos usuarios de prueba y registra para cada caso fecha, versión, resultado esperado, resultado observado y corrección. Ninguna casilla representa una revisión ya realizada.
+
+- [ ] Probar registro, verificación, OAuth y cierre. Un visitante no puede comprar ni publicar. Un lector no puede modificar libros. Catálogo solo gestiona libros. Moderadores pueden borrar reseñas ajenas y no editarlas.
+- [ ] Cambiar de sesión y comprobar aislamiento de reseñas, órdenes, resultados y botones aun tras calentar la caché. Probar eliminación administrativa y edición de una reseña integrada.
+- [ ] Comprobar rechazo sin CSRF, escape de HTML en reseñas, portadas inválidas o mayores a 5 MiB y ausencia de acceso a .env, código y respaldos. Solo las portadas son públicas.
+- [ ] Confirmar precio y moneda del servidor, firma de Stripe, sesión, intento, importe, pago y referencia. Repetir la entrega no debe duplicar el correo. Se corrigió el error 500 ante un evento incompleto sin objeto, ahora cubierto por test_evento_incompleto.
+- [ ] Revisar 400, 403, 404 y 500 con DEBUG desactivado, ruta administrativa y alertas. SeguridadTests valida errores, archivos, XSS y correo en memoria. No publicar trazas, cookies ni enlaces de verificación.
+- [ ] Registrar dictamen del compañero y repetir las pruebas fallidas después de corregirlas.
+
+## Despliegue en Rocky Linux
+
+**Pendiente de autorización.** El ensayo local usó la imagen de desarrollo con el arranque de producción, UID/GID 10001 y directorios temporales para estáticos y media. Dio 200 en catálogo y CSS, 404 en /admin/ y una dirección inexistente, 302 en la ruta administrativa y solo security.W021 en check --deploy. HSTS dura una hora e incluye subdominios, sin preload. No hay verificaciones silenciadas. Se validó la sintaxis del bloque HTTP en Nginx local. Falta construir la imagen definitiva, probar TLS y verificar el host real.
+
+### Inventario previo y aislamiento
+
+1. Con autorización, conecta por SSH con el alias privado de Rocky. Consulta `uname -m`, `docker info --format '{{.Architecture}}'`, `docker compose ls`, `docker ps`, `docker volume ls`, `sudo ss -ltnp`, `getenforce` y `sudo nginx -T`. No publiques esta salida. Confirma que libreria-prod, /srv/libreria, 8148 y el archivo libreria.conf están libres. Si hay conflicto, asigna recursos propios y actualiza también proxy_pass. No alteres SplitHome, sus redes ni el servidor predeterminado.
+2. Crea el registro A de libreria.22130870.fs2.jcarlos19.com hacia la IP pública de la instancia. Publica AAAA solo si funciona IPv6. Verifica con dig desde fuera. Revisa reglas OCI y firewalld para HTTP y HTTPS. Mantén SSH limitado a tu acceso y privados 8148, 5432 y 6379.
+3. Comprueba que Docker Engine, Compose v2, Nginx, Certbot y su complemento Nginx están disponibles. En Rocky con los repositorios apropiados habilitados, instala solo paquetes faltantes. Si ya hay un motor Docker activo, consérvalo. No ejecutes podas ni reinicios generales.
+4. Tras confirmar la arquitectura, construye desde el repositorio en la Mac. Para aarch64 usa linux/arm64 y para x86_64 usa linux/amd64. Detente si no coincide con el motor. Sustituye el alias rocky-libreria por el tuyo. Transfiere solo la imagen y archivos necesarios a una carpeta privada nueva.
+
+```sh
+PLATAFORMA=linux/arm64  # solo si el servidor indicó aarch64
+docker buildx build --platform "$PLATAFORMA" --load -f Dockerfile.prod -t libreria:final .
+docker image inspect libreria:final --format '{{.Os}}/{{.Architecture}}'
+docker save libreria:final | gzip > /tmp/libreria-final.tar.gz
+ssh rocky-libreria 'mkdir -m 700 ~/libreria-prod'
+scp -r /tmp/libreria-final.tar.gz compose.prod.yaml libreria.conf despliegue .env.ejemplo rocky-libreria:~/libreria-prod/
+```
+
+### Configuración en el servidor
+
+En ~/libreria-prod carga la imagen con `docker load -i libreria-final.tar.gz`. Comprueba su arquitectura. Crea .env.prod mediante `(umask 077; cp .env.ejemplo .env.prod)` y aplica `chmod 600 .env.prod`. Edita en privado. No imprimas docker compose config con valores interpolados.
+
+| Variable | Valor o procedimiento |
+|---|---|
+| PUERTO | 8148 o puerto privado verificado |
+| DJANGO_ALLOWED_HOSTS | libreria.22130870.fs2.jcarlos19.com |
+| LIBRERIA_URL | https://libreria.22130870.fs2.jcarlos19.com |
+| DJANGO_DEBUG y DJANGO_TOOLBAR | False |
+| DJANGO_SECRET_KEY y POSTGRES_PASSWORD | Genera dos valores independientes con openssl rand -hex 48 |
+| DJANGO_ADMIN_PATH | Segmento privado distinto de admin, letras, números y guiones |
+| POSTGRES_DB y POSTGRES_USER | Valores propios de esta base, iguales en web y db |
+| ERROR_EMAILS | Destinatarios privados separados por comas |
+| EMAIL_BACKEND | django.core.mail.backends.smtp.EmailBackend |
+| EMAIL_HOST, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD | Endpoint regional y credenciales SMTP de OCI Email Delivery |
+| EMAIL_PORT, EMAIL_USE_TLS, EMAIL_USE_SSL | 587, True, False |
+| DEFAULT_FROM_EMAIL | Remitente aprobado por OCI, también para errores |
+
+Compose fuerza producción, DEBUG=False, db y Redis privados. No definas COMPOSE_PROJECT_NAME ni LIBRERIA_IMAGE salvo que hayas planificado reemplazarlos. Usa siempre el mismo directorio y proyecto. Para SELinux verifica el acceso de contenedor y Nginx al directorio de medios dedicado. Si está en enforcing, configura un contexto compartido compatible con la política instalada y revisa denegaciones AVC antes de continuar. No desactives SELinux ni cambies etiquetas de otros sitios.
+
+```sh
+cd ~/libreria-prod
+sudo install -d -m 755 -o 10001 -g 10001 /srv/libreria/media
+prod() { docker compose --env-file .env.prod -f compose.prod.yaml "$@"; }
+prod config --quiet
+prod up -d --wait db redis
+prod run --rm --no-deps web python manage.py migrate
+prod up -d web
+prod ps
+prod exec web id
+prod exec web python manage.py check --deploy
+prod exec web python manage.py crear_grupos
+prod exec web python manage.py cargar_catalogo
+prod exec web python manage.py createsuperuser
+curl -I -H 'Host: libreria.22130870.fs2.jcarlos19.com' -H 'X-Forwarded-Proto: https' http://127.0.0.1:8148/libros/
+```
+
+El arranque ejecuta collectstatic y Gunicorn. WhiteNoise sirve estáticos. El comando cargar_catalogo omite títulos ya existentes y genera cinco portadas en una base vacía. Comprueba las cinco imágenes. Nunca uses datos de cuentas demo en producción. Crea la cuenta docente mediante registro con correo acordado y verificación privada. Desde el administrador asígnala únicamente al grupo Catálogo, sin staff ni superusuario. Entrega el acceso por canal privado y verifica que puede gestionar libros.
+
+### Nginx, TLS e integraciones
+
+Instala solo el bloque propio después de comprobar que el archivo no existe. El bloque rechaza hosts ajenos que lleguen a él y limita media a portadas. Un host desconocido puede llegar al servidor predeterminado de la instancia. Comprueba su política por separado y pide autorización si falta rechazo global. No agregues otro default_server a un servidor compartido.
+
+```sh
+sudo install -m 644 libreria.conf /etc/nginx/conf.d/libreria.conf
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d libreria.22130870.fs2.jcarlos19.com --redirect
+sudo nginx -t
+sudo cat /etc/nginx/conf.d/libreria.conf
+sudo certbot renew --dry-run --cert-name libreria.22130870.fs2.jcarlos19.com
+systemctl list-timers | grep certbot
+```
+
+La recarga afecta al proceso compartido y requiere autorización. Revisa el cambio de Certbot y comprueba que solo se tocó el sitio previsto. Verifica HTTP → HTTPS, el certificado, portadas y 404. Comprueba que el proxy sobrescribe X-Forwarded-Proto y que no existe bucle. Revisa HTTPS en los enlaces de confirmación y cookies Secure en el navegador.
+
+- Conserva las aplicaciones y callbacks locales. Crea clientes web independientes de producción. En Google registra https://libreria.22130870.fs2.jcarlos19.com/cuentas/google/login/callback/ y en GitHub https://libreria.22130870.fs2.jcarlos19.com/cuentas/github/login/callback/ con la página inicial del dominio. Configura GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GITHUB_CLIENT_ID y GITHUB_CLIENT_SECRET en .env.prod. Verifica ambos ingresos y el regreso a localhost con los clientes originales.
+- En Stripe en modo de prueba registra https://libreria.22130870.fs2.jcarlos19.com/libros/stripe/webhook/ para checkout.session.completed y checkout.session.expired. Configura STRIPE_SECRET_KEY de prueba y STRIPE_WEBHOOK_SECRET del destino público, independiente del listener local. Aplica los cambios con `prod up -d web`. Completa una compra de prueba y verifica entrega 200, estado pagado y un solo correo al reenviar.
+- Prueba registro y recuperación mediante OCI. Verifica el envío a soporte con `prod exec web python manage.py shell -c 'from django.core.mail import mail_admins; mail_admins("Prueba privada", "Validación de alertas", fail_silently=False)'`. El envío real y la recepción siguen pendientes.
+- Los servicios tienen restart unless-stopped. Comprueba `systemctl is-enabled docker nginx`. Si procede, habilita el arranque con `sudo systemctl enable docker nginx` previa autorización. Tras un reinicio acordado comprueba uptime, servicios activos, prod ps, check --deploy, TLS, catálogo, datos persistentes, portadas, ingreso, Mis compras y disponibilidad de los demás sitios. No reinicies la instancia para generar una captura sin permiso.
+
+### Respaldo, descarga y restauración
+
+En ~/libreria-prod ejecuta `bash despliegue/respaldar.sh` durante un intervalo sin escrituras para mantener coherencia entre base y media. Genera una carpeta privada en ~/respaldos con base.dump, media.tar.gz y SHA256SUMS. Solo considera completa la ejecución con salida exitosa y manifiesto. En la Mac usa un directorio privado fuera del proyecto.
+
+```sh
+umask 077
+mkdir -p ~/respaldos
+scp -r rocky-libreria:respaldos/NOMBRE_EXACTO ~/respaldos/
+cd ~/respaldos/NOMBRE_EXACTO
+shasum -a 256 -c SHA256SUMS
+```
+
+Ensaya en un proyecto diferente con base vacía, puerto libre y MEDIA_DIR nuevo en su propio .env.prod. No sobrescribas el entorno activo. En el servidor define B como ruta absoluta del respaldo. Desde la carpeta de restauración ejecuta lo siguiente.
+
+```sh
+B="$HOME/respaldos/NOMBRE_EXACTO"
+(cd "$B" && sha256sum -c SHA256SUMS)
+rest() { docker compose --env-file .env.prod -f compose.prod.yaml -p libreria-restauracion "$@"; }
+rest up -d --wait db redis
+rest exec -T db sh -ec 'pg_restore --exit-on-error --no-owner -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$B/base.dump"
+rest run --rm -T --no-deps web tar xzf - -C /app/media < "$B/media.tar.gz"
+rest run --rm --no-deps web python manage.py migrate
+rest up -d web
+rest exec web python manage.py check --deploy
+```
+
+Comprueba recuentos y portadas antes de considerar cualquier sustitución. La prueba local restauró cinco libros en otra base y comparó los archivos extraídos byte a byte. La descarga desde Rocky sigue pendiente.
+
+## Evidencias
+
+En cada captura identifica entorno, fecha y commit. Recorta correos, nombres privados, enlaces con tokens, credenciales, paneles de configuración, cabeceras y valores de eventos. No incluyas archivos de respaldo en el PDF.
+
+1. **SQL.** Mostrar libro y barra SQL en detalle y lista antes y después, con una captura adicional de lista fría. Adjuntar la tabla y el resultado de test_catalogo. Disponibles localmente en evidencias/final.
+2. **Servidor.** Mostrar el comando prod exec web python manage.py check --deploy completo y su salida. Investigar cualquier advertencia fuera de W005 y W021. Distinguir el ensayo local.
+3. **HTTPS.** Capturar la barra del navegador en /libros/ y /ruta-inexistente/, certificado válido y respuesta 404 en Red.
+4. **Correo.** Registrar una cuenta de prueba y mostrar asunto y dominio HTTPS del enlace recibido, ocultando identificadores y token. Confirmar el registro.
+5. **Pago.** Mostrar Stripe en prueba con evento completed, hora, destino y HTTP 200. Comparar con /libros/mis-compras/ en producción, mismo título e importe pagado.
+6. **Servicios.** Capturar prod ps, los puertos y el contenido de /etc/nginx/conf.d/libreria.conf tras Certbot. Verificar privacidad de db y redis.
+7. **Respaldo.** Mostrar el script, salida de ejecución, tamaños en ~/respaldos, descarga local y verificación SHA256. Añadir resultado de restauración sin mostrar datos.
+8. **Pruebas e historial.** Capturar pruebas completas en clon independiente, git status -sb y git log --oneline 8cd4152..HEAD. Adjuntar auditorías antes y después, revisión con compañero cuando ocurra y comprobación posterior al reinicio con uptime y servicios. Etiquetar como pendiente toda evidencia aún no obtenida.
