@@ -1,0 +1,12 @@
+FROM python:3.13-slim-trixie
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+RUN groupadd -g 10001 libreria && useradd -u 10001 -g libreria -M libreria \
+    && install -d -o libreria -g libreria /app/media /app/staticfiles
+COPY . .
+USER 10001:10001
+CMD ["sh", "despliegue/iniciar.sh"]

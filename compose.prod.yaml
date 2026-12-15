@@ -1,0 +1,46 @@
+name: libreria-prod
+services:
+  web:
+    image: ${LIBRERIA_IMAGE:-libreria:final}
+    user: "10001:10001"
+    restart: unless-stopped
+    env_file: .env.prod
+    environment:
+      DJANGO_PRODUCTION: "True"
+      DJANGO_DEBUG: "False"
+      REDIS_URL: redis://redis:6379/0
+      POSTGRES_HOST: db
+    ports:
+      - "127.0.0.1:${PUERTO:-8148}:8000"
+    volumes:
+      - ${MEDIA_DIR:-/srv/libreria/media}:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - datos:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB -h 127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:8
+    command: ["redis-server", "--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  datos:
