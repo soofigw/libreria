@@ -26,6 +26,7 @@
       <div class="card-body">
         <h2 class="h5"><a class="stretched-link" href="{{ libro.get_absolute_url }}">{{ libro.titulo }}</a></h2>
         <p class="mb-0 text-body-secondary">{{ libro.autor }}</p>
+        <div class="small">{% if libro.promedio %}<span aria-hidden="true">{% for n in "12345" %}{% if n <= libro.promedio|floatformat:"0" %}★{% else %}☆{% endif %}{% endfor %}</span> {{ libro.promedio|floatformat:1 }}/5{% else %}Sin puntuación{% endif %}</div>
         <p class="mb-0 fw-semibold">${{ libro.precio }} MXN</p>
       </div>
     </article>

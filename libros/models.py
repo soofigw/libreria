@@ -23,6 +23,7 @@ class Libro(models.Model):
     portada = models.ImageField(upload_to="portadas/", blank=True, validators=[validar_portada])
 
     class Meta:
+        indexes = [models.Index(fields=["titulo", "id"]), models.Index(fields=["precio"])]
         ordering = ["titulo", "pk"]
 
     def __str__(self):
@@ -41,6 +42,9 @@ class Libro(models.Model):
 class Resena(models.Model):
     libro = models.ForeignKey(Libro, on_delete=models.CASCADE, related_name="resenas")
     autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="resenas")
+    puntuacion = models.PositiveSmallIntegerField(
+        "puntuación", null=True, blank=True, choices=[(i, "★" * i) for i in range(1, 6)],
+    )
     texto = models.TextField("reseña", max_length=3000)
     creada = models.DateTimeField("fecha de publicación", auto_now_add=True)
 
@@ -49,6 +53,7 @@ class Resena(models.Model):
         verbose_name_plural = "reseñas"
         ordering = ["creada", "pk"]
         constraints = [
+            models.CheckConstraint(condition=models.Q(puntuacion__range=(1, 5)), name="puntuacion_valida"),
             models.UniqueConstraint(fields=["libro", "autor"], name="libros_resena_unica_por_autor"),
         ]
 

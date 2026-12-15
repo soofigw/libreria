@@ -6,9 +6,17 @@ services:
     volumes:
       - .:/app
     env_file: ${APP_ENV:-.env}
+    environment:
+      REDIS_URL: redis://redis:6379/0
     depends_on:
+      redis:
+        condition: service_started
       db:
         condition: service_healthy
+
+  redis:
+    image: redis:8
+    command: redis-server --maxmemory 96mb --maxmemory-policy allkeys-lru --save ""
 
   stripe:
     image: stripe/stripe-cli:latest

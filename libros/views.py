@@ -1,10 +1,11 @@
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin, UserPassesTestMixin
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Avg, Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 
+from .catalogo import pagina_catalogo
 from .forms import BusquedaLibros
 from .models import Libro, Orden, Resena
 
@@ -27,7 +28,14 @@ class ListaLibros(ListView):
             )
         if precio_max is not None:
             libros = libros.filter(precio__lte=precio_max)
-        return libros
+        return libros.annotate(promedio=Avg("resenas__puntuacion")).order_by("titulo", "pk")
+
+
+
+    def paginate_queryset(self, queryset, page_size):
+        if self.busqueda.errors:
+            return super().paginate_queryset(queryset, page_size)
+        return pagina_catalogo(self, queryset, page_size, super().paginate_queryset)
 
     def get_context_data(self, **kwargs):
         return super().get_context_data(busqueda=self.busqueda, **kwargs)
@@ -37,7 +45,9 @@ class DetalleLibro(DetailView):
     model = Libro
 
     def get_queryset(self):
-        return Libro.objects.prefetch_related("resenas__autor")
+        return Libro.objects.prefetch_related(
+            Prefetch("resenas", queryset=Resena.objects.select_related("autor"))
+        )
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -90,7 +100,7 @@ class EliminarLibro(LoginRequiredMixin, PermissionRequiredMixin, DeleteView):
 
 class CrearResena(LoginRequiredMixin, CreateView):
     model = Resena
-    fields = ("texto",)
+    fields = ("texto", "puntuacion")
     template_name = "libros/formulario.html"
     extra_context = {"encabezado": "Publicar reseña"}
 
@@ -132,7 +142,7 @@ class ResenaPropia(LoginRequiredMixin, UserPassesTestMixin):
 
 
 class EditarResena(ResenaPropia, UpdateView):
-    fields = ("texto",)
+    fields = ("texto", "puntuacion")
     template_name = "libros/formulario.html"
     extra_context = {"encabezado": "Editar reseña"}
 

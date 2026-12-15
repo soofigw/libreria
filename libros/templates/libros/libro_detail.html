@@ -41,6 +41,7 @@
     <div class="card-body">
       <h3 class="h6">{{ resena.autor.get_username }}</h3>
       <p class="small text-body-secondary">{{ resena.creada|date:"j M Y" }}</p>
+      {% if resena.puntuacion %}{{ resena.get_puntuacion_display }}{% endif %}
       {{ resena.texto|linebreaks }}
       <div class="d-flex flex-wrap gap-2">
         {% if user.pk == resena.autor_id %}<a class="btn btn-sm btn-outline-primary" href="{% url 'libros:editar_resena' resena.pk %}">Editar reseña</a>{% endif %}

@@ -208,3 +208,11 @@ if DEBUG and "test" not in sys.argv and env.bool("DJANGO_TOOLBAR", default=False
         return DEBUG and ip_address(request.META["REMOTE_ADDR"]).is_private
 
     DEBUG_TOOLBAR_CONFIG = {"SHOW_TOOLBAR_CALLBACK": mostrar_toolbar}
+
+REDIS_URL = env.str("REDIS_URL", default="")
+if REDIS_URL and "test" not in sys.argv:
+    CACHES = {"default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": REDIS_URL,
+        "KEY_PREFIX": "libreria",
+    }}
