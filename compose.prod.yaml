@@ -23,8 +23,8 @@ services:
       redis:
         condition: service_healthy
   db:
-    mem_limit: 80m
-    memswap_limit: 80m
+    mem_limit: 88m
+    memswap_limit: 88m
     cpus: 0.50
     image: postgres:18
     command:
@@ -58,11 +58,11 @@ services:
       timeout: 3s
       retries: 30
   redis:
-    mem_limit: 32m
-    memswap_limit: 32m
+    mem_limit: 24m
+    memswap_limit: 24m
     cpus: 0.15
     image: redis:8
-    command: ["redis-server", "--maxmemory", "10mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
+    command: ["redis-server", "--maxmemory", "6mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
