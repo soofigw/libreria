@@ -13,3 +13,9 @@ output/
 staticfiles/
 
 media/
+
+respaldos/
+*.dump
+*.tar.gz
+media-prod/
+static-prod/

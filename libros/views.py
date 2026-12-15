@@ -30,8 +30,6 @@ class ListaLibros(ListView):
             libros = libros.filter(precio__lte=precio_max)
         return libros.annotate(promedio=Avg("resenas__puntuacion")).order_by("titulo", "pk")
 
-
-
     def paginate_queryset(self, queryset, page_size):
         if self.busqueda.errors:
             return super().paginate_queryset(queryset, page_size)

@@ -43,3 +43,16 @@ class CatalogoTests(TestCase):
         self.assertContains(lista(), "Azul nuevo")
         libro.delete()
         self.assertNotContains(lista(), "Azul nuevo")
+
+    def test_admin_elimina_libro_y_resenas(self):
+        from django.urls import reverse
+
+        Resena.objects.create(libro=self.libro, autor=self.autor, puntuacion=5)
+        self.assertContains(self.client.get("/libros/"), "★★★★★")
+        self.autor.is_staff = self.autor.is_superuser = True
+        self.autor.save()
+        self.client.force_login(self.autor)
+        url = reverse("admin:libros_libro_delete", args=[self.libro.pk])
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.client.post(url, {"post": "yes"}).status_code, 302)
+        self.assertNotContains(self.client.get("/libros/"), "Azul")
