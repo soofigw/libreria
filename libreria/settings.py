@@ -1,3 +1,4 @@
+import sys
 """
 Django settings for libreria project.
 
@@ -197,3 +198,13 @@ if EMAIL_USE_TLS and EMAIL_USE_SSL:
 STRIPE_SECRET_KEY = env.str("STRIPE_SECRET_KEY", default="")
 STRIPE_WEBHOOK_SECRET = env.str("STRIPE_WEBHOOK_SECRET", default="")
 LIBRERIA_URL = env.str("LIBRERIA_URL", default="http://localhost:8000").rstrip("/")
+
+if DEBUG and "test" not in sys.argv and env.bool("DJANGO_TOOLBAR", default=False):
+    INSTALLED_APPS.append("debug_toolbar")
+    MIDDLEWARE.insert(1, "debug_toolbar.middleware.DebugToolbarMiddleware")
+
+    def mostrar_toolbar(request):
+        from ipaddress import ip_address
+        return DEBUG and ip_address(request.META["REMOTE_ADDR"]).is_private
+
+    DEBUG_TOOLBAR_CONFIG = {"SHOW_TOOLBAR_CALLBACK": mostrar_toolbar}

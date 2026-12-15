@@ -5,7 +5,7 @@ services:
       - "127.0.0.1:${PUERTO:-8000}:8000"
     volumes:
       - .:/app
-    env_file: .env
+    env_file: ${APP_ENV:-.env}
     depends_on:
       db:
         condition: service_healthy
