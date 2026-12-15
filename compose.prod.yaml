@@ -58,8 +58,8 @@ services:
       timeout: 3s
       retries: 30
   redis:
-    mem_limit: 24m
-    memswap_limit: 24m
+    mem_limit: 40m
+    memswap_limit: 40m
     cpus: 0.15
     image: redis:8
     command: ["redis-server", "--maxmemory", "6mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
